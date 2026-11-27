@@ -1,3 +1,4 @@
+import { waitForRecovery } from "../e2e/controls";
 import { test,expect } from "./auth-fixture";
 test("devoluções reais: recebimento, venda, condições mistas, fornecedor, conflitos e cancelamento",async({page,request})=>{
   const f=JSON.parse(process.env.SALES_FIXTURE!),p=JSON.parse(process.env.PURCHASES_FIXTURE!);
@@ -16,7 +17,7 @@ test("devoluções reais: recebimento, venda, condições mistas, fornecedor, co
   await expect(page.getByLabel("Quantidade a devolver")).toHaveValue("");
   await page.getByRole("textbox",{name:"Motivo *",exact:true}).fill("Avaria integrada");await page.getByLabel("Quantidade a devolver").fill("2,125");await page.getByRole("button",{name:"Adicionar outra condição"}).click();
   await page.getByLabel("Quantidade a devolver").nth(1).fill("1,875");await page.getByLabel("Observação do item *",{exact:true}).fill("Sem condições de revenda");
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();await page.reload();await page.getByRole("button",{name:"Restaurar",exact:true}).click();await expect(page.getByLabel("Quantidade a devolver").first()).toHaveValue("2,125");
+  await waitForRecovery(page);await page.reload();await page.getByRole("button",{name:"Restaurar",exact:true}).click();await expect(page.getByLabel("Quantidade a devolver").first()).toHaveValue("2,125");
   await page.getByRole("button",{name:"Salvar rascunho",exact:true}).click();await expect(page).toHaveURL(/\/vendas\/devolucoes\/[0-9a-f-]{36}$/);const id=page.url().split("/").pop();expect(await balance()).toBe(10);
   await page.getByRole("button",{name:"Revisar devolução",exact:true}).click();await expect(page.getByRole("dialog")).toContainText("Nenhum reembolso");await expect(page.getByRole("dialog")).toContainText("Sem entrada no estoque disponível");await page.getByRole("button",{name:"Confirmar devolução",exact:true}).click();await expect(page.getByText(/Confirmada por/)).toBeVisible();expect(await balance()).toBe(12.125);
   const done=await get(`devolucoes-clientes/${id}`);expect(done.itens).toHaveLength(2);await post(`devolucoes-clientes/${id}/concluir`,{versao:0});expect(await balance()).toBe(12.125);

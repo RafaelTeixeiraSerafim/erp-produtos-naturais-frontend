@@ -1,4 +1,5 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
 import {
   Panel,
   PanelHeader,
@@ -61,12 +62,12 @@ export function ProductList() {
   }
   const all = query.data || [];
   const filtered = selectProducts(all, { busca: search, categoria: category, status, ordem: sort });
-  const pages = Math.max(1, Math.ceil(filtered.length / 20)),
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
     page = Math.min(
       pages,
       Math.max(1, Math.trunc(Number(params.get("pagina"))) || 1),
     );
-  const rows = filtered.slice((page - 1) * 20, page * 20);
+  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <Heading
@@ -289,7 +290,7 @@ export function ProductList() {
           <div className="flex items-center justify-between gap-3 border-t border-border px-[23px] py-4 text-[11px] text-[#839083] mobile:flex-col mobile:items-start mobile:p-3.5">
             <span>
               {filtered.length
-                ? `${(page - 1) * 20 + 1}–${Math.min(page * 20, filtered.length)} de ${filtered.length} produtos`
+                ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} de ${filtered.length} produtos`
                 : "0 produtos"}
             </span>
             <div className="flex items-center gap-3 mobile:w-full mobile:justify-between">

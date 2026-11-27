@@ -23,7 +23,7 @@ test("only the specific sales or purchase destination is selected in desktop and
     if(returns && suffix==="")await expect(page.locator("header")).not.toContainText("/ Detalhes");
     if(returns && suffix==="/nova")await expect(page.locator("header")).toContainText("Nova devolução");
     if(isMobile)await page.getByRole("button",{name:"Abrir menu"}).click();
-    const nav=isMobile?page.getByRole("dialog").getByRole("navigation"):page.locator("aside nav");
+    const nav=isMobile?page.getByRole("dialog").getByRole("navigation",{name:"Navegação principal"}):page.locator("aside nav");
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href",base);
     if(isMobile)await page.keyboard.press("Escape");

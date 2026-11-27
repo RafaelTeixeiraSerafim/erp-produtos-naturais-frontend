@@ -1,3 +1,4 @@
+import { selectSku } from "../e2e/controls";
 import {test,expect} from "./auth-fixture";
 test("SKU real: três variantes, escolha explícita, saldos isolados e ciclo comercial",async({page,request})=>{
   const f=JSON.parse(process.env.SALES_FIXTURE!),p=JSON.parse(process.env.PURCHASES_FIXTURE!);
@@ -15,9 +16,9 @@ test("SKU real: três variantes, escolha explícita, saldos isolados e ciclo com
   const balances=async()=>Promise.all(skus.map(async s=>(await get(`estoques/saldo?idProdutoSku=${s.id}&idLoja=${f.store}`)).quantidadeAtual));
   expect(await balances()).toEqual(amounts);
   await page.goto("/vendas/nova");await expect(page.getByRole("combobox", { name: "SKU *", exact: true })).toHaveValue("");
-  await page.getByLabel("Buscar por produto, apresentação ou código").fill(skus[0].sku);
-  await expect(page.getByRole("combobox", { name: "SKU *", exact: true }).locator("option")).toHaveCount(2);
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(skus[0].id);
+  await page.getByRole("combobox",{name:"SKU *",exact:true}).fill(skus[0].sku);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), skus[0].id);
   const saleBody=(q:number)=>({idCliente:f.customer,idLoja:f.store,itens:[{idProdutoSku:skus[0].id,quantidade:q,precoUnitario:5,desconto:0}]});
   const fraction=await request.post("/api/vendas",{data:saleBody(0.125),headers:{"Idempotency-Key":crypto.randomUUID()}});expect(fraction.status()).toBe(400);
   const shortage=await post("vendas",saleBody(3),crypto.randomUUID());expect((await request.post(`/api/vendas/${shortage.id}/concluir`,{data:{versao:0}})).status()).toBe(409);expect(await balances()).toEqual(amounts);

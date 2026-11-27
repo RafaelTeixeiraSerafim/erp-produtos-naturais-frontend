@@ -17,13 +17,11 @@ function Editor({ baseline = "" }) {
   const recovery = useDocumentRecovery({ context: "purchase:new", initial: draftValues(), values: draft, setValues: setDraft, schema: purchaseDraftSchema, baseline });
   return <>{recovery.ui}<fieldset disabled={recovery.blocked}><label>Text<input value={draft.observacao} onChange={e => setDraft({ ...draft, observacao: e.target.value })} /></label><Link href="/compras">Voltar</Link></fieldset><span>{recovery.dirty ? "dirty" : "clean"}</span></>;
 }
-it("requires restore decision, preserves raw values and resets to original", async () => {
+it("requires restore decision and permits discarding an offered copy without a permanent discard button", async () => {
   localStorage.setItem(key, copy()); render(<Editor />);
   expect(screen.getByLabelText("Text")).toBeDisabled();
-  fireEvent.click(screen.getByText("Restaurar"));
-  expect(screen.getByLabelText("Text")).toHaveValue("1,");
-  fireEvent.click(screen.getByText("Descartar alterações"));
-  fireEvent.click(screen.getByText("Confirmar descarte"));
+  expect(screen.queryByRole("button",{name:"Descartar alterações"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Descartar"}));
   expect(screen.getByLabelText("Text")).toHaveValue("");
   expect(localStorage.getItem(key)).toBeNull();
   expect(screen.getByText("clean")).toBeVisible();
@@ -35,7 +33,8 @@ it("debounces persistence, flushes on unload and registers native protection onl
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   expect(JSON.parse(localStorage.getItem(key)!).values.observacao).toBe("raw,");
-  await waitFor(() => expect(screen.getByText("Recuperação salva neste navegador")).toBeVisible());
+  await waitFor(() => expect(JSON.parse(localStorage.getItem(key)!).values.observacao).toBe("raw,"));
+  expect(screen.queryByText("Recuperação salva neste navegador")).toBeNull();
 });
 it("detects another tab before writing and requires explicit replacement", async () => {
   render(<Editor />);

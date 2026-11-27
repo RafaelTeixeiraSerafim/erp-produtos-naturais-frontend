@@ -20,7 +20,7 @@ export const blankItem = (): DraftItem => ({
   idProdutoSku: "",
   quantidade: "",
   custoUnitario: "",
-  desconto: "0",
+  desconto: "",
 });
 const limit = 99999999999999n;
 // Inputs use Brazilian notation; scaled integers keep all seven product decimals.

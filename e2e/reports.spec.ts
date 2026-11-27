@@ -18,7 +18,7 @@ test("início, filtros na URL, escopos, links e navegação", async ({page}, inf
   await setup(page); await page.goto("/"); await expect(page).toHaveURL(/\/visao-geral\?/);
   await expect(page.getByRole("heading",{name:"Visão geral",exact:true})).toBeVisible();
   if(info.project.name === "mobile") await page.getByRole("button",{name:"Abrir menu"}).click();
-  await expect(page.getByRole("navigation").getByRole("link",{name:"Visão geral"})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Visão geral"})).toHaveAttribute("aria-current","page");
   if(info.project.name === "mobile") await page.keyboard.press("Escape");
   await page.goto(`/visao-geral?idLoja=${id(1)}&inicio=2026-11-05&fim=2026-11-05`);
   await page.reload(); await expect(page.getByRole("combobox", { name: "Loja", exact: true })).toHaveValue(id(1)); await expect(page.getByLabel("Data inicial")).toHaveValue("2026-11-05");

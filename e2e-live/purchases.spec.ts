@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "../e2e/controls";
 import { test, expect } from "./auth-fixture";
 test("compras reais: fornecedor e rascunho com vários itens, edição e reload", async ({
   page,
@@ -40,7 +41,7 @@ test("compras reais: fornecedor e rascunho com vários itens, edição e reload"
     discount: string,
   ) => {
     const row = page.getByLabel(`Item ${n}`, { exact: true });
-    await row.getByRole("combobox", { name: "SKU", exact: false }).selectOption(product);
+    await selectSku(row.getByRole("combobox", { name: "SKU", exact: false }), product);
     await row.getByLabel("Quantidade").fill(q);
     await row.getByLabel("Custo unitário").fill(cost);
     await row.getByLabel("Desconto").fill(discount);
@@ -49,7 +50,7 @@ test("compras reais: fornecedor e rascunho com vários itens, edição e reload"
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await fill(2, fixture.otherProduct, "0,001", "5", "0");
   await page.getByLabel("Data da compra").fill("2026-11-04T23:59");
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await page.getByRole("button", { name: "Salvar rascunho" }).click();
@@ -66,7 +67,7 @@ test("compras reais: fornecedor e rascunho com vários itens, edição e reload"
   await expect(page.getByLabel("Custo unitário").first()).toHaveValue("2,3456");
   await page.getByLabel("Quantidade").first().fill("2,125");
   await page.getByRole("button", { name: "Remover item 2" }).click();
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await page.getByRole("button", { name: "Salvar rascunho" }).click();
@@ -80,7 +81,7 @@ test("compras reais: fornecedor e rascunho com vários itens, edição e reload"
   // Simulate a separate editor updating the saved draft through the real API.
   await page.goto(`${url}/editar`);
   await page.getByLabel("Observação").fill("Referência local preservada");
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   const saved = await (await request.get(new URL(url).pathname.replace("/compras/", "/api/compras/"))).json();
   const response = await request.put(`/api/compras/${saved.id}`, { data: {
     idFornecedor: saved.idFornecedor, idLoja: saved.idLoja, idUsuario: saved.idUsuario,

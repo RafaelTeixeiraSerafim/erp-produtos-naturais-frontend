@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "./controls";
 import { test, expect, type Page } from "./auth-fixture";
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -115,16 +116,15 @@ test("venda: seleções obrigatórias, precisão, vários itens, arredondamento 
   await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(id(2));
   const fill = async (n: number) => {
     const item = page.getByLabel(`Item ${n}`, { exact: true });
-    await item.getByRole("combobox", { name: "SKU", exact: false }).selectOption(id(4));
+    await selectSku(item.getByRole("combobox", { name: "SKU", exact: false }), id(4));
     await item.getByLabel("Quantidade").fill("0,001");
     await item.getByLabel("Preço unitário").fill("5");
   };
   await fill(1);
-  await page.getByLabel("Preço unitário").fill("5,001");
-  await page.getByRole("button", { name: "Salvar venda aberta" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "2 casas",
-  );
+  await page.getByLabel("Preço unitário").fill("5,00");
+  await page.getByLabel("Preço unitário").press("End");
+  await page.getByLabel("Preço unitário").pressSequentially("1");
+  await expect(page.getByLabel("Preço unitário")).toHaveValue("5,00");
   await page.getByLabel("Preço unitário").fill("5");
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await fill(2);
@@ -184,13 +184,13 @@ test("lista combina filtros locais, datas inclusivas, ordem e conserva dados em 
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Ver venda", exact: true }),
-  ).toHaveCount(20);
+  ).toHaveCount(10);
   await expect(page.getByRole("row").nth(1)).toContainText("22,00");
   await page.getByRole("button", { name: "Próxima" }).click();
   await expect(page).toHaveURL(/pagina=2/);
   await expect(
     page.getByRole("link", { name: "Ver venda", exact: true }),
-  ).toHaveCount(2);
+  ).toHaveCount(10);
   await page.getByLabel("Status", { exact: true }).selectOption("CONCLUIDA");
   await expect(
     page.getByRole("link", { name: "Ver venda", exact: true }),
@@ -207,7 +207,7 @@ test("venda recupera entradas e itens no reload e descarta ao sair", async ({ pa
   await page.getByRole("combobox", { name: "Cliente *", exact: true }).selectOption(id(1));
   await page.getByLabel("Quantidade").fill("0,");
   await page.getByRole("button", { name: "Adicionar item" }).click();
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await expect(page.getByLabel("Quantidade").first()).toHaveValue("0,");
@@ -219,4 +219,31 @@ test("venda recupera entradas e itens no reload e descarta ao sair", async ({ pa
   await page.goto("/vendas/nova");
   await expect(page.getByRole("button", { name: "Restaurar", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Quantidade")).toHaveValue("");
+});
+
+test("searchable SKU, decimal limits, discount typing and legacy customer save",async({page},testInfo)=>{
+  const {db,writes}=await setup(page);
+  const legacy="12345678-1234-1234-1234-123456789012";
+  db.clientes.push({id:legacy,nome:"Cliente legado"});
+  await page.goto("/vendas/nova");
+  await page.getByRole("combobox",{name:"Cliente *",exact:true}).selectOption(legacy);
+  await page.getByRole("combobox",{name:"Loja *",exact:true}).selectOption(id(2));
+  const sku=page.getByRole("combobox",{name:"SKU *",exact:true});
+  await sku.fill("inexistente");await expect(page.getByText("Nenhum SKU encontrado.")).toBeVisible();
+  await sku.fill("aveia");await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
+  await page.screenshot({path:testInfo.outputPath("searchable-sale.png"),fullPage:true});
+  await sku.press("Enter");await expect(sku).toHaveValue(/Aveia/);
+  await expect(page.getByRole("textbox",{name:"Buscar por produto, apresentação ou código"})).toHaveCount(0);
+  await page.getByLabel("Quantidade",{exact:false}).fill("1,234");
+  await page.getByLabel("Quantidade",{exact:false}).press("End");await page.getByLabel("Quantidade",{exact:false}).pressSequentially("5");
+  await expect(page.getByLabel("Quantidade",{exact:false})).toHaveValue("1,234");
+  const price=page.getByLabel("Preço unitário",{exact:false});await price.fill("10,50");await price.press("End");await price.pressSequentially("1");await expect(price).toHaveValue("10,50");
+  const discount=page.getByLabel("Desconto (R$)");await expect(discount).toHaveValue("");await discount.click();await discount.pressSequentially("1");await expect(discount).toHaveValue("1");
+  await expect(page.getByText(/Até .*casas decimais/)).toHaveCount(0);
+  await expect(page.getByText(/^Operador:/)).toHaveCount(0);
+  const trash=page.getByRole("button",{name:"Remover item 1"});await expect(trash).toHaveText("");await expect(trash.locator("svg")).toHaveCount(1);
+  await waitForRecovery(page);await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Adicionar item"}).click();await page.getByRole("button",{name:"Remover item 2"}).click();
+  await page.getByRole("button",{name:"Salvar venda aberta"}).click();await expect(page).toHaveURL(/\/vendas\/[0-9a-f-]{36}$/);
+  expect(writes[0]).toMatchObject({idCliente:legacy,itens:[{idProdutoSku:id(4),quantidade:1.234,precoUnitario:10.5,desconto:1}]});
 });

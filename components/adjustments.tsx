@@ -1,7 +1,10 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
+import { ItemHeading } from "./ui/item-heading";
 import { BackLink } from "@/components/ui/back-link";
 import { Field } from "./ui/field";
 import { RelatedField, RelatedStatus } from "./related-field";
+import { DecimalInput } from "./ui/decimal-input";
 import { SkuSelect } from "./sku-select";
 import Link from "next/link";
 import { useState } from "react";
@@ -17,7 +20,6 @@ import { atualizarAjusteEstoque } from "@/generated/sdk/clients/atualizarAjusteE
 import { concluirAjusteEstoque } from "@/generated/sdk/clients/concluirAjusteEstoque";
 import { cancelarAjusteEstoque } from "@/generated/sdk/clients/cancelarAjusteEstoque";
 import type { AjusteResponseDTO } from "@/generated/sdk/types/AjusteResponseDTO";
-import { useIdentity } from "./auth";
 import {
   useDocumentRecovery,
   MissingSelection,
@@ -84,7 +86,7 @@ export function AdjustmentList() {
       (get(a).localeCompare(get(b)) || String(a.id).localeCompare(String(b.id)))
     );
   });
-  const pages = Math.max(1, Math.ceil(rows.length / 20)),
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
     page = Math.min(pages, Math.max(1, Math.trunc(Number(val("pagina"))) || 1));
   const stores = [
     ...new Map(
@@ -187,7 +189,7 @@ export function AdjustmentList() {
               </TableRow>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * 20, page * 20).map((r) => (
+              {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{r.lojaNome}</TableCell>
                   <TableCell>{r.justificativa}</TableCell>
@@ -272,7 +274,7 @@ export function AdjustmentRecord({ id }: { id: string }) {
       )}
       <Panel className="space-y-3 p-5">
         <p>Loja: {r.lojaNome}</p>
-        
+
         <p>Data: {timestamp(r.criadoEm)}</p>
         <p>Status: {status(r.status)}</p>
         <p>Versão: {r.versao}</p>
@@ -504,7 +506,6 @@ export function AdjustmentEditor({
   const stores = useListarLojas(),
     products = useListarProdutos(),
     stock = useListarEstoques(),
-    user = useIdentity(),
     client = useQueryClient(),
     router = useRouter();
   const initial = adjustmentValues(row);
@@ -683,7 +684,6 @@ export function AdjustmentEditor({
                   ))}
                 </Select><RelatedStatus query={stores}/></Field>
             ))}
-            <p>Operador: {user?.nome}</p>
             <Field label="Justificativa *"><Textarea
                 maxLength={255}
                 value={draft.justificativa}
@@ -694,19 +694,20 @@ export function AdjustmentEditor({
             </Field>
           </Panel>
           {draft.itens.map((i, index) => (
-            <Panel key={index} className="space-y-3 p-5">
+            <Panel key={index} className="overflow-visible space-y-3 p-5">
               <fieldset
                 aria-label={`Item ${index + 1}`}
                 className="grid grid-cols-3 gap-4 mobile:grid-cols-1"
               >
+                <ItemHeading index={index} onRemove={()=>setDraft({...draft,itens:draft.itens.filter((_,n)=>n!==index)})}/>
                 <Field label="SKU *" actions={<RelatedField field="idProdutoSku" query={products}/>}><SkuSelect
                     aria-label="SKU *"
                     value={i.idProdutoSku}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setDraft({
                         ...draft,
                         itens: draft.itens.map((r, n) =>
-                          n === index ? { ...r, idProdutoSku: e.target.value } : r,
+                          n === index ? { ...r, idProdutoSku: value } : r,
                         ),
                       })
                     }
@@ -724,8 +725,8 @@ export function AdjustmentEditor({
                   </SkuSelect><RelatedStatus query={products}/></Field>
                 <Field label="Tipo"><Select value={i.tipo} onChange={e=>setDraft({...draft,itens:draft.itens.map((r,n)=>n===index?{...r,tipo:e.target.value as "AJUSTE_ENTRADA"|"AJUSTE_SAIDA"}:r)})}><option value="AJUSTE_ENTRADA">Entrada</option><option value="AJUSTE_SAIDA">Saída</option></Select></Field>
                 <Field label="Observação"><Input value={i.observacao} onChange={e=>setDraft({...draft,itens:draft.itens.map((r,n)=>n===index?{...r,observacao:e.target.value}:r)})}/></Field>
-                <Field label="Quantidade *"><Input
-                    inputMode="decimal"
+                <Field label="Quantidade *"><DecimalInput
+                    scale={3} allowGrouping={false}
                     value={i.quantidade}
                     onChange={(e) =>
                       setDraft({
@@ -739,18 +740,7 @@ export function AdjustmentEditor({
                     }
                   />
                 </Field>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      itens: draft.itens.filter((_, n) => n !== index),
-                    })
-                  }
-                >
-                  Remover item {index + 1}
-                </Button>
+
               </fieldset>
               <p>Saldo projetado (informativo): {stock.isSuccess ? quantity((stock.data?.find(s=>s.idProdutoSku===i.idProdutoSku && s.idLoja===draft.idLoja)?.quantidadeAtual ?? 0) + (i.tipo==="AJUSTE_ENTRADA"?1:-1)*Number(i.quantidade.replace(",","."))) : "Indisponível"}</p>
               <p>
@@ -783,13 +773,13 @@ export function AdjustmentEditor({
           </Button>
         </fieldset>
         <div className="my-5 flex gap-3">
+          <BackLink href="/estoque/ajustes">Voltar</BackLink>
           <Button
             type="submit"
             disabled={blocked || !lookupsReady || !selections}
           >
             {draft.pending ? "Repetir envio salvo" : "Salvar rascunho"}
           </Button>
-          <BackLink href="/estoque/ajustes">Voltar</BackLink>
         </div>
       </form>
     </>

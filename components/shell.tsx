@@ -1,6 +1,6 @@
 "use client";
 import { AccountControls, useIdentity } from "./auth";
-import { resolveRoute, routeDetail } from "@/lib/navigation";
+import { resolveRoute, breadcrumbs } from "@/lib/navigation";
 import { pagePermission } from "@/lib/auth";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -219,22 +219,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </DialogContent>
             </Dialog>
           </div>
-          <div className="flex items-center gap-3 text-[12px] text-[#7b877e] mobile:gap-[7px] mobile:text-[11px]">
-            <span>
-              {path === "/visao-geral" ? "Início" : administrationLinks.some(x => x.href === current?.href) ? "Administração" : salesLinks.some(x => x.href === current?.href)
-                ? "Vendas"
-                : purchaseLinks.some(x => x.href === current?.href)
-                  ? "Compras"
-                  : inventoryLinks.some(x => x.href === current?.href)
-                    ? "Estoque"
-                    : "Catálogo"}
-            </span>
-            <ChevronRight size={14} />
-            <span className="text-[#3b5142]">
-              {current?.label || "Página"}
-              {routeDetail(path, current?.href)}
-            </span>
-          </div>
+          <nav aria-label="Caminho de navegação" className="min-w-0 text-[12px] text-[#7b877e] mobile:text-[11px]">
+            <ol className="flex flex-wrap items-center gap-2 mobile:gap-1">
+              {breadcrumbs(path,current,path === "/visao-geral" ? "Início" : administrationLinks.some(x=>x.href===current?.href) ? "Administração" : salesLinks.some(x=>x.href===current?.href) ? "Vendas" : purchaseLinks.some(x=>x.href===current?.href) ? "Compras" : inventoryLinks.some(x=>x.href===current?.href) ? "Estoque" : "Catálogo").map((crumb,index,array)=><li key={index} className="flex items-center gap-2 mobile:gap-1">
+                {index>0 && <ChevronRight size={14} aria-hidden="true"/>}
+                {crumb.href ? <Link href={crumb.href} className="hover:text-primary hover:underline">{crumb.label}</Link> : <span aria-current={index===array.length-1?"page":undefined} className={index===array.length-1?"text-[#3b5142]":undefined}>{crumb.label}</span>}
+              </li>)}
+            </ol>
+          </nav>
           <AccountControls />
         </header>
         <main

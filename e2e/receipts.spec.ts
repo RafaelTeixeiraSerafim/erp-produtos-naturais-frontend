@@ -1,3 +1,4 @@
+import { waitForRecovery } from "./controls";
 import { test,expect,type Page } from "./auth-fixture";
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 async function setup(page:Page) {
@@ -50,7 +51,7 @@ test("versão conflitante recarrega dados e preserva valores para revisão expl�
   await expect(page.getByText(/Os dados salvos mudaram/)).toBeVisible();
   await expect(page.getByLabel("Quantidade a receber")).toHaveValue("4");
   await page.getByRole("button",{name:"Usar versão atual e revisar valores"}).click();
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();
+  await waitForRecovery(page);
   await page.reload(); await page.getByRole("button",{name:"Restaurar",exact:true}).click();
   await expect(page.getByLabel("Quantidade a receber")).toHaveValue("4");
   await page.getByRole("button",{name:"Salvar rascunho"}).click();await expect(page).toHaveURL(`/recebimentos/${id(5)}`);
@@ -59,7 +60,7 @@ test("versão conflitante recarrega dados e preserva valores para revisão expl�
 test("restauração de edição compara versão e oferece consulta manual quando mudou",async({page})=>{
   const state=await setup(page);await page.goto(`/recebimentos/${id(5)}/editar`);
   await page.getByLabel("Quantidade a receber").fill("4");
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();state.change();
+  await waitForRecovery(page);state.change();
   await page.reload();await expect(page.getByText(/apenas para consulta manual/)).toBeVisible();
   await expect(page.getByRole("button",{name:"Restaurar",exact:true})).toHaveCount(0);await expect(page.locator("pre")).toContainText('"quantidade": "4"');
 });

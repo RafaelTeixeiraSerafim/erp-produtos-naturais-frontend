@@ -18,3 +18,18 @@ export function routeDetail(path: string, href?: string) {
   }
   return " / Detalhes";
 }
+
+export type Breadcrumb = {label:string;href?:string};
+export function breadcrumbs(path:string, current:{href:string;label:string}|undefined, section:string):Breadcrumb[] {
+  const result:Breadcrumb[]=[{label:section}];
+  if(!current)return [...result,{label:"Página"}];
+  result.push({label:current.label,...(path!==current.href?{href:current.href}:{})});
+  if(path===current.href)return result;
+  const rest=path.slice(current.href.length+1).split("/");
+  if(rest.length>1 && !["nova","novo"].includes(rest[0]))result.push({label:"Detalhes",href:`${current.href}/${rest[0]}`});
+  if(rest[1]==="recebimentos") {
+    result.push({label:"Recebimentos",href:`/recebimentos?idCompra=${rest[0]}`});
+    result.push({label:rest.at(-1)==="novo"?"Novo recebimento":"Detalhes do recebimento"});
+  } else result.push({label:routeDetail(path,current.href).replace(/^ \/ /,"")});
+  return result;
+}

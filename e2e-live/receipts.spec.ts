@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "../e2e/controls";
 import { test, expect } from "./auth-fixture";
 test("recebimento real: compra, recuperação, rascunho parcial, confirmação, saldo e conclusão final", async ({ page, request }) => {
   if (process.env.CATALOG_DISPOSABLE !== "1") throw new Error("Use npm run test:integration.");
@@ -7,7 +8,7 @@ test("recebimento real: compra, recuperação, rascunho parcial, confirmação, 
   await page.goto("/compras/nova");
   await page.getByRole("combobox", { name: "Fornecedor *", exact: true }).selectOption(f.supplier);
   await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(f.store);
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);
   await page.getByLabel(/^Quantidade \*/).fill("10");
   await page.getByLabel(/^Custo unitário/).fill("2");
   await page.getByRole("button",{name:"Salvar rascunho"}).click();
@@ -18,7 +19,7 @@ test("recebimento real: compra, recuperação, rascunho parcial, confirmação, 
   await page.getByLabel("Quantidade a receber").fill("4");
   await page.getByLabel("Observação do item").fill(purchaseId!);
   await page.getByLabel("Data do recebimento").fill("2026-11-05T09:30:01");
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();
+  await waitForRecovery(page);
   await page.reload(); await page.getByRole("button",{name:"Restaurar",exact:true}).click();
   await expect(page.getByLabel("Quantidade a receber")).toHaveValue("4");
   await page.getByRole("button",{name:"Salvar rascunho"}).click();
@@ -27,7 +28,7 @@ test("recebimento real: compra, recuperação, rascunho parcial, confirmação, 
   // Real draft replacement and optimistic recovery check.
   await page.getByRole("link",{name:"Editar rascunho"}).click();
   await page.getByLabel("Observação",{exact:true}).fill("Conferido");
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();
+  await waitForRecovery(page);
   await page.reload(); await page.getByRole("button",{name:"Restaurar",exact:true}).click();
   await page.getByRole("button",{name:"Salvar rascunho"}).click(); await expect(page).toHaveURL(partialUrl);
   const draft=await (await request.get(`/api/recebimentos-compras/${receiptId}`)).json(); expect(draft.itens).toHaveLength(1);
@@ -46,7 +47,7 @@ test("recebimento real: compra, recuperação, rascunho parcial, confirmação, 
   const movements=await (await request.get(`/api/movimentacoes-estoque?idProdutoSku=${f.product}&idLoja=${f.store}`)).json();
   expect(movements.filter((m:Record<string,unknown>)=>m.idRecebimentoCompra===receiptId)).toHaveLength(1);
   await page.getByRole("link",{name:"Ver movimentações da loja"}).click();
-  await page.getByRole("combobox", { name: "SKU", exact: true }).selectOption(f.product);
+  await selectSku(page.getByRole("combobox", { name: "SKU", exact: true }), f.product);
   await page.getByLabel("Data inicial").fill("2026-11-05");
   await page.getByLabel("Data final").fill("2026-11-05");
   const movement=page.getByRole("row").filter({hasText:"05/11/2026, 09:30:01"}).filter({hasText:"Entrada de compra"}).filter({hasText:purchaseId!});

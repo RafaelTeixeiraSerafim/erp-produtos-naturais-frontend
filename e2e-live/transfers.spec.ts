@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "../e2e/controls";
 import { test, expect } from "./auth-fixture";
 test("transferência real: recebimento, recuperação, edição, movimentos pareados e venda no destino", async ({
   page,
@@ -57,14 +58,12 @@ test("transferência real: recebimento, recuperação, edição, movimentos pare
   await page
     .getByLabel("Destino *", { exact: true })
     .selectOption(f.otherStore);
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);
   await page.getByLabel("Quantidade *", { exact: true }).fill("2,125");
   await page
     .getByLabel("Observação", { exact: true })
     .fill("Transferência integrada");
-  await expect(
-    page.getByText("Recuperação salva neste navegador", { exact: true }),
-  ).toBeVisible();
+  await waitForRecovery(page);
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await page
@@ -240,7 +239,7 @@ test("resposta perdida na criação repete chave e conteúdo após recarregar", 
   await page
     .getByLabel("Destino *", { exact: true })
     .selectOption(f.otherStore);
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);
   await page.getByLabel("Quantidade *", { exact: true }).fill("1");
   const before = (
     await (await request.get("/api/transferencias-estoque")).json()

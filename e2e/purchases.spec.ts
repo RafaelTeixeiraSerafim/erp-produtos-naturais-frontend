@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "./controls";
 import { test, expect, type Page } from "./auth-fixture";
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -71,7 +72,7 @@ async function setup(page: Page, empty = false) {
 }
 async function fillItem(page: Page, n: number, product = id(3)) {
   const row = page.getByLabel(`Item ${n}`, { exact: true });
-  await row.getByRole("combobox", { name: "SKU", exact: false }).selectOption(product);
+  await selectSku(row.getByRole("combobox", { name: "SKU", exact: false }), product);
   await row.getByLabel("Quantidade").fill("1,125");
   await row.getByLabel("Custo unitário").fill("2,3456");
   await row.getByLabel("Desconto").fill("0,10");
@@ -207,16 +208,16 @@ test("filtros restauráveis, datas São Paulo, ordenação e paginação", async
   await page.goto(
     `/compras?idFornecedor=${id(1)}&idLoja=${id(2)}&status=RASCUNHO&inicio=2026-11-04&fim=2026-11-04&ordem=total-asc&pagina=2`,
   );
-  await expect(page.getByText("Página 2 de 2")).toBeVisible();
-  await expect(page.getByRole("row")).toHaveCount(6);
-  await expect(page.getByRole("row").nth(1)).toContainText("20,00");
+  await expect(page.getByText("Página 2 de 3")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(11);
+  await expect(page.getByRole("row").nth(1)).toContainText("10,00");
   await page.reload();
   await expect(page.getByLabel("Status", { exact: true })).toHaveValue(
     "RASCUNHO",
   );
   await expect(page.getByLabel("Data inicial")).toHaveValue("2026-11-04");
   await page.getByLabel("Ordenar compras").selectOption("total-desc");
-  await expect(page.getByText("Página 1 de 2")).toBeVisible();
+  await expect(page.getByText("Página 1 de 3")).toBeVisible();
   await expect(page.getByRole("row").nth(1)).toContainText("24,00");
 });
 test("pré-requisitos ausentes e falhas de lookup impedem gravação", async ({
@@ -333,7 +334,7 @@ test("navegação de compras em desktop/mobile e breadcrumbs", async ({
   if (testInfo.project.name === "mobile")
     await page.getByRole("button", { name: "Abrir menu" }).click();
   await page
-    .getByRole("navigation")
+    .getByRole("navigation",{name:"Navegação principal"})
     .getByRole("link", { name: "Pedidos", exact: true })
     .click();
   await expect(page).toHaveURL(/\/compras$/);
@@ -345,7 +346,7 @@ test("navegação de compras em desktop/mobile e breadcrumbs", async ({
   if (testInfo.project.name === "mobile")
     await page.getByRole("button", { name: "Abrir menu" }).click();
   await page
-    .getByRole("navigation")
+    .getByRole("navigation",{name:"Navegação principal"})
     .getByRole("link", { name: "Fornecedores", exact: true })
     .click();
   await expect(page).toHaveURL(/\/fornecedores$/);
@@ -359,12 +360,12 @@ test("recupera valores incompletos e linhas após navegação protegida e permit
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await page.getByLabel("Observação").fill("Entrega local");
   if(await page.getByRole("button",{name:"Abrir menu"}).isVisible())await page.getByRole("button",{name:"Abrir menu"}).click();
-  await page.getByRole("navigation").getByRole("link",{name:"Fornecedores",exact:true}).click();
+  await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Fornecedores",exact:true}).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Continuar editando" }).click();
   await expect(page.getByLabel("Observação")).toHaveValue("Entrega local");
   if(await page.getByRole("button",{name:"Abrir menu"}).isVisible())await page.getByRole("button",{name:"Abrir menu"}).click();
-  await page.getByRole("navigation").getByRole("link",{name:"Fornecedores",exact:true}).click();
+  await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Fornecedores",exact:true}).click();
   await page.getByRole("button", { name: "Sair e manter recuperação" }).click();
   await expect(page).toHaveURL(/\/fornecedores$/);
   await page.goto("/compras/nova");
@@ -372,8 +373,9 @@ test("recupera valores incompletos e linhas após navegação protegida e permit
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await expect(page.getByLabel("Quantidade").first()).toHaveValue("1,");
   await expect(page.getByLabel("Item 2", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar descarte" }).click();
+  await page.getByRole("link",{name:"Voltar",exact:true}).click();
+  await page.getByRole("button",{name:"Descartar e sair"}).click();
+  await page.goto("/compras/nova");
   await expect(page.getByLabel("Observação")).toHaveValue("");
   await expect(page.getByLabel("Quantidade")).toHaveValue("");
 });
@@ -384,14 +386,14 @@ test("restauração mantém seleção ausente visível e impede envio", async ({
   await page.getByRole("combobox", { name: "Fornecedor *", exact: true }).selectOption(id(1));
   await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(id(2));
   await fillItem(page, 1);
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   db.produtos = [{ id: id(4), nome: "Castanha",status:"ATIVO" }];
   db["produtos-sku"] = db["produtos-sku"].filter(s=>s.id!==id(3));
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "SKU *", exact: true })).toHaveValue(id(3));
+  await expect(page.getByRole("combobox", { name: "SKU *", exact: true })).toHaveValue(`Indisponível: ${id(3)} — selecione novamente`);
   await expect(page.getByRole("button", { name: "Salvar rascunho" })).toBeDisabled();
-  await expect(page.locator('option:checked').filter({ hasText: 'Indisponível:' })).toHaveCount(1);
+  await expect(page.getByRole("combobox",{name:"SKU *",exact:true})).toHaveValue(/Indisponível:/);
 });
 
 test("compra alterada no servidor preserva recuperação somente para consulta", async ({ page }) => {
@@ -399,7 +401,7 @@ test("compra alterada no servidor preserva recuperação somente para consulta",
   db.compras.push({ id: id(100), status: "RASCUNHO", idFornecedor: id(1), idLoja: id(2), observacao: "original", itens: [] });
   await page.goto(`/compras/${id(100)}/editar`);
   await page.getByLabel("Observação").fill("local");
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   db.compras[0].observacao = "servidor";
   await page.reload();
   await expect(page.getByText(/apenas para consulta manual/)).toBeVisible();
@@ -416,7 +418,7 @@ test("duas abas exigem decisão explícita sem mesclar itens", async ({ page, co
   await second.goto("/compras/nova");
   await expect(second.getByLabel("Observação")).toBeEnabled();
   await page.getByLabel("Observação").fill("Primeira aba");
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   await expect(second.getByText("Recuperação alterada em outra aba", { exact: true })).toBeVisible();
   await expect(second.getByLabel("Observação")).toBeDisabled();
   await second.getByRole("button", { name: "Carregar cópia da outra aba" }).click();
