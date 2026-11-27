@@ -1,4 +1,11 @@
 "use client";
+import { paginate } from "@/lib/pagination";
+import { Pagination } from "./ui/pagination";
+import { Eye } from "lucide-react";
+import { currency } from "@/lib/validation";
+import { PAGE_SIZE } from "@/lib/pagination";
+import { ItemHeading } from "./ui/item-heading";
+import { DecimalInput } from "./ui/decimal-input";
 import { BackLink } from "@/components/ui/back-link";
 import Link from "next/link";
 import { useState } from "react";
@@ -18,7 +25,7 @@ import { quantity, timestamp } from "@/lib/inventory";
 import { Heading, Loading, Empty, ErrorNotice } from "./feedback";
 import { Button } from "./ui/button";
 import { Input, Select, Textarea } from "./ui/input";
-import { Panel } from "./ui/panel";
+import { Panel, PanelHeader, PanelTitle, PanelDescription } from "./ui/panel";
 import { Table, TableRow, TableHead, TableCell } from "./ui/table";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 const labels:Record<string,string>={RASCUNHO:"Rascunho",CONCLUIDA:"Concluída",CANCELADA:"Cancelada"};
@@ -34,14 +41,14 @@ export function ReturnList({kind}:{kind:ReturnKind}) {
   function control(k:string,v:string) {const p=new URLSearchParams(params);if(v)p.set(k,v);else p.delete(k);if(k!=="pagina")p.delete("pagina");window.history.replaceState(null,"",`${path}?${p}`);}
   const rows=(query.data||[]).filter(r=>(!val("status")||r.status===val("status"))&&(!val("loja")||r.idLoja===val("loja"))&&(!val("origem")||r.idOrigem===val("origem"))&&(!val("busca")||(r.motivo||"").toLowerCase().includes(val("busca").toLowerCase())));
   rows.sort((a,b)=>(val("ordem")==="asc"?1:-1)*(String(a.criadoEm).localeCompare(String(b.criadoEm))||String(a.id).localeCompare(String(b.id))));
-  const pages=Math.max(1,Math.ceil(rows.length/20)),page=Math.min(pages,Math.max(1,Number(val("pagina"))||1));
+  const pages=Math.max(1,Math.ceil(rows.length/ PAGE_SIZE)),page=Math.min(pages,Math.max(1,Number(val("pagina"))||1));
   return <><Heading eyebrow={kind==="clientes"?"VENDAS":"COMPRAS"} title="Devoluções" description={returnHint} action={<Button asChild><Link href={`${returnPath(kind)}/nova`}>Nova devolução</Link></Button>}/>
     <Panel><div className="grid grid-cols-3 gap-4 p-5 mobile:grid-cols-1">
       <label>Status<Select value={val("status")} onChange={e=>control("status",e.target.value)}><option value="">Todos</option>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></label>
       <label>Loja<Select value={val("loja")} onChange={e=>control("loja",e.target.value)}><option value="">Todas</option>{[...new Map(query.data?.map(r=>[r.idLoja,r.lojaNome])).entries()].map(([v,l])=><option key={v} value={v}>{l||v}</option>)}</Select></label>
       <label>Buscar motivo<Input value={val("busca")} onChange={e=>control("busca",e.target.value)}/></label>
       <label>Ordenar por data<Select value={val("ordem")||"desc"} onChange={e=>control("ordem",e.target.value)}><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></Select></label>
-    </div>{query.isPending?<Loading/>:query.isError?<ErrorNotice error={query.error} retry={()=>void query.refetch()}/>:!rows.length?<Empty/>:<Table><thead><TableRow>{["Origem","Loja","Motivo","Status","Data","Ações"].map(x=><TableHead key={x}>{x}</TableHead>)}</TableRow></thead><tbody>{rows.slice((page-1)*20,page*20).map(r=><TableRow key={r.id}><TableCell><Link href={sourcePath(kind,r.idOrigem)}>{r.idOrigem}</Link></TableCell><TableCell>{r.lojaNome}</TableCell><TableCell>{r.motivo}</TableCell><TableCell>{labels[r.status||""]||r.status}{r.legado?" · Legada":""}</TableCell><TableCell>{timestamp(r.criadoEm)}</TableCell><TableCell><Link href={`${returnPath(kind)}/${r.id}`}>Ver devolução</Link></TableCell></TableRow>)}</tbody></Table>}
+    </div>{query.isPending?<Loading/>:query.isError?<ErrorNotice error={query.error} retry={()=>void query.refetch()}/>:!rows.length?<Empty/>:<Table><thead><TableRow>{["Origem","Loja","Motivo","Status","Data","Ações"].map(x=><TableHead key={x}>{x}</TableHead>)}</TableRow></thead><tbody>{rows.slice((page-1)* PAGE_SIZE,page* PAGE_SIZE).map(r=><TableRow key={r.id}><TableCell><Link href={sourcePath(kind,r.idOrigem)}>{r.idOrigem}</Link></TableCell><TableCell>{r.lojaNome}</TableCell><TableCell>{r.motivo}</TableCell><TableCell>{labels[r.status||""]||r.status}{r.legado?" · Legada":""}</TableCell><TableCell>{timestamp(r.criadoEm)}</TableCell><TableCell><Link href={`${returnPath(kind)}/${r.id}`}>Ver devolução</Link></TableCell></TableRow>)}</tbody></Table>}
     <div className="flex items-center justify-end gap-4 p-5"><Button variant="outline" disabled={page<=1} onClick={()=>control("pagina",String(page-1))}>Anterior</Button><span>Página {page} de {pages}</span><Button variant="outline" disabled={page>=pages} onClick={()=>control("pagina",String(page+1))}>Próxima</Button></div></Panel></>;
 }
 export function SourceReturns({kind,id}:{kind:ReturnKind;id:string}) {
@@ -56,12 +63,27 @@ function SourceAllowance({source}:{source:ReturnSource}) {
 }
 export function ReturnNew({kind}:{kind:ReturnKind}) {
   const params=useSearchParams(),id=params.get("origem")||"";
-  const choices=useQuery({...returnChoicesOptions(kind),enabled:!id});
   const source=useReturnSource(kind,id);
-  if(!id)return <><Heading title="Selecionar origem da devolução" description="Abra uma venda concluída ou uma compra com recebimento para conferir seus itens e histórico."/>{choices.isPending?<Loading/>:choices.isError?<ErrorNotice error={choices.error}/>:<ul className="space-y-4">{choices.data?.filter(s=>s.eligible).map(s=><li key={s.id}><Link href={sourcePath(kind,s.id)}>Consultar {s.id} · Loja {s.nomeLoja||s.idLoja}</Link></li>)}</ul>}</>;
+  if(!id)return <ReturnSourceChooser kind={kind}/>;
   if(source.isPending)return <Loading/>;
   if(source.isError)return <ErrorNotice error={source.error} retry={()=>void source.refetch()}/>;
   return source.data?<ReturnEditor key={`${kind}:${id}`} kind={kind} source={source.data} reload={async()=>{const r=await source.refetch();if(r.isError)throw r.error;return r.data!;}} unavailable={source.isFetching||source.isError}/>:<Empty/>;
+}
+function ReturnSourceChooser({kind}:{kind:ReturnKind}) {
+  const choices=useQuery(returnChoicesOptions(kind)),stores=useListarLojas();
+  const params=useSearchParams(),router=useRouter(),path=usePathname();
+  const search=params.get("busca")||"",store=params.get("idLoja")||"";
+  const storeName=(source:ReturnSource)=>source.nomeLoja||stores.data?.find(s=>s.id===source.idLoja)?.nomeFantasia||source.idLoja||"—";
+  const normalized=(value:string)=>value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase("pt-BR");
+  const filtered=(choices.data||[]).filter(source=>source.eligible && (!store||source.idLoja===store) && normalized(`${source.id} ${storeName(source)}`).includes(normalized(search))).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||(a.id||"").localeCompare(b.id||""));
+  const {page,pages,rows}=paginate(filtered,params.get("pagina"));
+  function control(key:string,value:string){const next=new URLSearchParams(params);if(value)next.set(key,value);else next.delete(key);if(key!=="pagina")next.delete("pagina");router.replace(`${path}?${next}`,{scroll:false});}
+  return <><Heading title="Selecionar origem da devolução" description={kind==="clientes"?"Selecione uma venda concluída para registrar a devolução.":"Selecione uma compra com recebimento para registrar a devolução."}/>
+    <Panel><PanelHeader><div><PanelTitle>{kind==="clientes"?"Vendas disponíveis":"Compras disponíveis"}</PanelTitle><PanelDescription>{filtered.length} documentos elegíveis</PanelDescription></div></PanelHeader>
+      <div className="flex flex-wrap gap-3 border-b border-border p-5"><Input className="min-w-[180px] flex-1" aria-label="Buscar origem" placeholder="Buscar por documento ou loja…" value={search} onChange={e=>control("busca",e.target.value)}/><Select className="w-auto mobile:w-full" aria-label="Filtrar loja de origem" value={store} onChange={e=>control("idLoja",e.target.value)}><option value="">Todas as lojas</option>{stores.data?.map(s=><option key={s.id} value={s.id}>{s.nomeFantasia}</option>)}</Select></div>
+      {choices.isPending?<Loading/>:choices.isError?<ErrorNotice error={choices.error} retry={()=>void choices.refetch()}/>:!rows.length?<Empty title="Nenhuma origem disponível" description="Não há documentos elegíveis para os filtros informados."/>:<Table><thead><TableRow>{["DOCUMENTO","LOJA","DATA","ITENS","TOTAL","AÇÕES"].map(title=><TableHead key={title}>{title}</TableHead>)}</TableRow></thead><tbody>{rows.map(source=><TableRow key={source.id}><TableCell className="font-semibold">{source.id?.slice(0,8)}</TableCell><TableCell>{storeName(source)}</TableCell><TableCell>{timestamp(source.data)}</TableCell><TableCell>{source.itens.length}</TableCell><TableCell>{currency(source.valorTotal)}</TableCell><TableCell><div className="flex items-center gap-2"><Button asChild variant="outline" size="sm"><Link href={`${returnPath(kind)}/nova?origem=${source.id}`}>Selecionar origem</Link></Button><Button asChild variant="ghost" size="icon"><Link href={sourcePath(kind,source.id)} aria-label={`Consultar origem ${source.id}`}><Eye size={16}/></Link></Button></div></TableCell></TableRow>)}</tbody></Table>}
+      <Pagination page={page} pages={pages} count={filtered.length} onPageChange={next=>control("pagina",String(next))}/>
+    </Panel><BackLink className="mt-5" href={returnPath(kind)}>Voltar às devoluções</BackLink></>;
 }
 function ReturnItems({row,kind}:{row:ReturnRecord;kind:ReturnKind}) {
   return <Table><thead><TableRow>{["Produto / item de origem","Quantidade","Unidade salva","Efeito no estoque","Observação"].map(x=><TableHead key={x}>{x}</TableHead>)}</TableRow></thead><tbody>{row.itens?.map(i=><TableRow key={i.id}><TableCell>{snapshotLabel(i, i.nomeProduto)}<small className="block">{i.idItemOrigem}</small></TableCell><TableCell>{quantity(i.quantidade)}</TableCell><TableCell>{i.unidadeSigla||"Não disponível"}{i.unidadeOrigem==="UNIDADE_NA_CRIACAO_DEVOLUCAO"&&<small className="block">Unidade na criação da devolução</small>}</TableCell><TableCell>{kind==="fornecedores"?`Saída: −${quantity(i.quantidade)}`:i.retornaAoEstoque?`Entrada: +${quantity(i.quantidade)}`:"Sem entrada no estoque disponível"}</TableCell><TableCell>{i.observacao||"—"}</TableCell></TableRow>)}</tbody></Table>;
@@ -122,9 +144,9 @@ function ReturnEditor({kind,source,initial,unavailable,reload}:{kind:ReturnKind;
   return <><Heading title={initial?"Editar devolução":"Nova devolução"} description={returnHint}/>{recovery.ui}<p>Origem: <Link href={sourcePath(kind,source.id)}>{source.id}</Link> · Loja: {source.nomeLoja||stores.data?.find(l=>l.id===source.idLoja)?.nomeFantasia||source.idLoja}</p><SourceAllowance source={latest}/>
     {!!error&&<ErrorNotice error={error}/>}{conflict&&<p role="alert">Os valores digitados foram preservados. Confira o documento e as quantidades atuais antes de salvar. <Button variant="outline" onClick={()=>void acknowledge()}>Revisei as quantidades atualizadas</Button></p>}{saved&&<p role="status">Rascunho salvo. <Link href={`${returnPath(kind)}/${saved.id}`}>Abrir devolução salva</Link></p>}
     <form onSubmit={e=>{e.preventDefault();void submit();}}><fieldset disabled={blocked||!!draft.pending} className="space-y-4"><label>Motivo *<Textarea maxLength={255} value={draft.motivo} onChange={e=>setDraft({...draft,motivo:e.target.value})}/></label><label>Observação<Textarea maxLength={255} value={draft.observacao} onChange={e=>setDraft({...draft,observacao:e.target.value})}/></label>
-      {draft.itens.map((i,n)=><Panel key={n} className="space-y-3 p-5"><fieldset aria-label={`Item ${n+1}`} className="grid grid-cols-3 gap-4 mobile:grid-cols-1"><p>{snapshotLabel(source.itens.find(s=>s.id===i.idItemOrigem) || i)}<small className="block">Item de origem: {i.idItemOrigem}</small></p><label>Quantidade a devolver<Input inputMode="decimal" value={i.quantidade} onChange={e=>update(n,{quantidade:e.target.value})}/></label>{kind==="clientes"&&<label>Disposição<Select value={String(i.retornaAoEstoque)} onChange={e=>update(n,{retornaAoEstoque:e.target.value==="true"})}><option value="true">Retorna ao estoque</option><option value="false">Sem retorno ao estoque</option></Select></label>}<label>Observação do item{kind==="clientes"&&!i.retornaAoEstoque?" *":""}<Input maxLength={255} value={i.observacao} onChange={e=>update(n,{observacao:e.target.value})}/></label>
+      {draft.itens.map((i,n)=><Panel key={n} className="space-y-3 p-5"><fieldset aria-label={`Item ${n+1}`} className="grid grid-cols-3 gap-4 mobile:grid-cols-1"><ItemHeading index={n} onRemove={()=>setDraft({...draft,itens:draft.itens.filter((_,index)=>index!==n)})}/><p>{snapshotLabel(source.itens.find(s=>s.id===i.idItemOrigem) || i)}<small className="block">Item de origem: {i.idItemOrigem}</small></p><label>Quantidade a devolver<DecimalInput scale={3} allowGrouping={false} value={i.quantidade} onChange={e=>update(n,{quantidade:e.target.value})}/></label>{kind==="clientes"&&<label>Disposição<Select value={String(i.retornaAoEstoque)} onChange={e=>update(n,{retornaAoEstoque:e.target.value==="true"})}><option value="true">Retorna ao estoque</option><option value="false">Sem retorno ao estoque</option></Select></label>}<label>Observação do item{kind==="clientes"&&!i.retornaAoEstoque?" *":""}<Input maxLength={255} value={i.observacao} onChange={e=>update(n,{observacao:e.target.value})}/></label>
         {kind==="clientes"&&<Button type="button" variant="outline" disabled={draft.itens.some((r,index)=>index!==n&&r.idItemOrigem===i.idItemOrigem&&r.retornaAoEstoque!==i.retornaAoEstoque)} onClick={()=>setDraft({...draft,itens:[...draft.itens,{...i,id:undefined,quantidade:"",retornaAoEstoque:!i.retornaAoEstoque,observacao:""}]})}>Adicionar outra condição</Button>}
-        <Button type="button" variant="outline" onClick={()=>setDraft({...draft,itens:draft.itens.filter((_,index)=>index!==n)})}>Remover item {n+1}</Button></fieldset>
+</fieldset>
         {kind==="fornecedores"&&<p>Disponível na loja (informativo, sem reserva): {stock.isPending?"Carregando…":stock.isError?"Consulta indisponível":quantity(stock.data?.find(s=>s.idLoja===source.idLoja&&s.idProdutoSku===i.idProdutoSku)?.quantidadeAtual??0)}</p>}</Panel>)}
-    </fieldset><div className="my-5 flex gap-3"><Button disabled={blocked} type="submit">{draft.pending?"Repetir envio salvo":"Salvar rascunho"}</Button><BackLink href={returnPath(kind)}>Voltar</BackLink></div></form></>;
+    </fieldset><div className="my-5 flex gap-3"><BackLink href={returnPath(kind)}>Voltar</BackLink><Button disabled={blocked} type="submit">{draft.pending?"Repetir envio salvo":"Salvar rascunho"}</Button></div></form></>;
 }

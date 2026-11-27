@@ -1,3 +1,4 @@
+import { waitForRecovery } from "./controls";
 import { test, expect } from "playwright/test";
 async function login(page: import("playwright/test").Page, email = "admin@example.test") {
   await page.goto("/login");await page.getByLabel("E-mail ou usuário",{exact:true}).fill(email);await page.getByLabel("Senha",{exact:true}).fill("Fixture-password-123");await page.getByRole("button",{name:"Entrar",exact:true}).click();
@@ -12,7 +13,7 @@ test("temporary password blocks business access until replacement",async({page})
   await page.goto("/produtos");await expect(page).toHaveURL(/\/alterar-senha/);
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await expect(page.getByRole("banner")).toHaveCount(0);
-  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("navigation",{name:"Navegação principal"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Alterar senha",exact:true})).toBeVisible();
   await expect(page.getByText("Operador",{exact:true})).toHaveCount(0);
   await expect(page.getByText("Use ao menos 8 caracteres.",{exact:true})).toBeVisible();
@@ -26,7 +27,7 @@ test("employee navigation excludes purchases, users and catalog writes and serve
   const requested:string[]=[];page.on("request",r=>requested.push(new URL(r.url()).pathname));
   await login(page,"func@example.test");await expect(page).toHaveURL(/\/visao-geral/);
   await expect(page.getByRole("heading",{name:"Visão geral"})).toBeVisible();
-  await expect(page.getByRole("link",{name:"Usuários",exact:true})).toHaveCount(0);await expect(page.getByRole("link",{name:"Pedidos",exact:true})).toHaveCount(0);await expect(page.getByRole("heading",{name:"Compras no período"})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Usuários",exact:true})).toHaveCount(0);await expect(page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Pedidos",exact:true})).toHaveCount(0);await expect(page.getByRole("heading",{name:"Compras no período"})).toHaveCount(0);
   expect(requested.filter(p=>p==="/api/compras" || p==="/api/usuarios" || p==="/api/fornecedores")).toEqual([]);
   await page.goto("/produtos");await expect(page.getByRole("link",{name:"Novo produto"})).toHaveCount(0);
   const response=await page.goto("/usuarios");expect(response?.status()).toBe(403);await expect(page.getByText(/Acesso negado/)).toBeVisible();
@@ -71,11 +72,11 @@ test("external return destination is rejected",async({page})=>{
 
 test("session expiry preserves the account's draft and another account cannot restore it",async({page,context})=>{
   await login(page);await expect(page).toHaveURL(/\/visao-geral/);await page.goto("/compras/nova");
-  await page.getByRole("textbox",{name:"Observação",exact:true}).fill("Rascunho privado da primeira conta");await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();
+  await page.getByRole("textbox",{name:"Observação",exact:true}).fill("Rascunho privado da primeira conta");await waitForRecovery(page);
   await page.route("**/api/compras",route=>route.fulfill({status:401,json:{message:"Sessão expirada"}}));
   // A business request returning 401 follows the same SDK interceptor as mutations.
-  if (!await page.getByRole("link",{name:"Pedidos",exact:true}).isVisible()) await page.getByRole("button",{name:"Abrir menu"}).click();
-  await page.getByRole("link",{name:"Pedidos",exact:true}).click();
+  if (!await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Pedidos",exact:true}).isVisible()) await page.getByRole("button",{name:"Abrir menu"}).click();
+  await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link",{name:"Pedidos",exact:true}).click();
   await page.getByRole("button",{name:"Sair e manter recuperação",exact:true}).click();
   await expect(page).toHaveURL(/\/login\?/);
   const preserved=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("vila:recovery:v2:")));expect(preserved).toHaveLength(1);
@@ -90,6 +91,7 @@ test("default admin username accepts the temporary admin password",async({page})
   await page.getByLabel("Senha",{exact:true}).fill("admin");
   await page.getByRole("button",{name:"Entrar",exact:true}).click();
   await expect(page).toHaveURL(/\/alterar-senha/);
+  await page.waitForLoadState("load");
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await expect(page.getByRole("banner")).toHaveCount(0);
   page.once("dialog",dialog=>dialog.accept());

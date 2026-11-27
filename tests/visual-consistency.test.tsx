@@ -40,3 +40,15 @@ it("back navigation remains an accessible link styled as an outline button", () 
   expect(link.querySelector("svg")).not.toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+it("builds separate linked breadcrumb levels, including nested receiving creation",async()=>{
+  const {breadcrumbs}=await import("@/lib/navigation");
+  expect(breadcrumbs("/vendas/nova",{href:"/vendas",label:"Registros"},"Vendas")).toEqual([{label:"Vendas"},{label:"Registros",href:"/vendas"},{label:"Nova venda"}]);
+  expect(breadcrumbs("/compras/123/recebimentos/novo",{href:"/compras",label:"Pedidos"},"Compras")).toEqual([{label:"Compras"},{label:"Pedidos",href:"/compras"},{label:"Detalhes",href:"/compras/123"},{label:"Recebimentos",href:"/recebimentos?idCompra=123"},{label:"Novo recebimento"}]);
+});
+it("paginates ten rows, preserves the last partial page and clamps invalid pages",async()=>{
+  const {paginate}=await import("@/lib/pagination");const rows=Array.from({length:12},(_,index)=>index);
+  expect(paginate(rows,1)).toEqual({page:1,pages:2,rows:rows.slice(0,10)});
+  expect(paginate(rows,2).rows).toEqual([10,11]);
+  expect(paginate(rows,99).page).toBe(2);expect(paginate(rows,-2).page).toBe(1);
+  expect(paginate([],null)).toEqual({page:1,pages:1,rows:[]});
+});

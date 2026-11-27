@@ -28,7 +28,7 @@ test("saldos: paginação, filtros locais, URL, links, saldo exato e atualizaç�
   await page.getByRole("button", { name: "Próxima" }).click();
   await expect(page).toHaveURL(/pagina=2/);
   await page.reload();
-  await expect(page.getByText("Página 2 de 2", { exact: false })).toBeVisible();
+  await expect(page.getByText("Página 2 de 3", { exact: false })).toBeVisible();
   await page.getByLabel("Buscar por nome").fill("Produto 00");
   await expect(page).not.toHaveURL(/pagina=/);
   await expect(page.getByRole("link", { name: /^Produto 00/ })).toHaveAttribute("href", `/produtos/${id(1)}`);
@@ -61,11 +61,11 @@ test("movimentações: loja isolada, datas inclusivas, tipo e detalhes", async (
   await mock(page);
   await page.goto("/estoque/movimentacoes");
   await page.getByRole("combobox", { name: "Loja", exact: true }).selectOption(id(51));
-  await expect(page.locator("tbody tr")).toHaveCount(12);
+  await expect(page.locator("tbody tr")).toHaveCount(10);
   await page.getByRole("combobox", { name: "Loja", exact: true }).selectOption("");
   await page.getByLabel("Data inicial").fill("2026-11-04");
   await page.getByLabel("Data final").fill("2026-11-04");
-  await expect(page.locator("tbody tr")).toHaveCount(12);
+  await expect(page.locator("tbody tr")).toHaveCount(10);
   await page.getByLabel("Tipo de movimentação").selectOption("AJUSTE_ENTRADA");
   await page.getByRole("button", { name: "Ver detalhes" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Observação completa");
@@ -97,7 +97,7 @@ test("navegação desktop/mobile conecta catálogo e estoque", async ({ page }, 
   await mock(page);
   await page.goto("/estoque");
   if (info.project.name === "mobile") await page.getByRole("button", { name: "Abrir menu" }).click();
-  await page.getByRole("navigation").getByRole("link", { name: "Movimentações", exact: true }).click();
+  await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("link", { name: "Movimentações", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Movimentações", exact: true })).toBeVisible();
   if (info.project.name === "mobile") await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(page.locator("header")).toContainText("Estoque");

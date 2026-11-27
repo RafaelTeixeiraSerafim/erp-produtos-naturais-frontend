@@ -1,3 +1,4 @@
+import { selectSku } from "../e2e/controls";
 import { test, expect } from "./auth-fixture";
 test("ajuste real: revisão, saldos persistidos, repetição, falta e cancelamento", async ({ page, request }) => {
   const f=JSON.parse(process.env.SALES_FIXTURE!);
@@ -11,7 +12,7 @@ test("ajuste real: revisão, saldos persistidos, repetição, falta e cancelamen
   await page.goto("/estoque/ajustes/novo");
   await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(f.store);
   await page.getByLabel("Justificativa *",{exact:true}).fill("Correção integrada");
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);
   await page.getByLabel("Quantidade *",{exact:true}).fill("2,125");
   await page.getByRole("button",{name:"Salvar rascunho",exact:true}).click();
   await expect(page).toHaveURL(/\/estoque\/ajustes\/[0-9a-f-]{36}$/);

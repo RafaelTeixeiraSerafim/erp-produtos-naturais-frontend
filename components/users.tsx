@@ -1,4 +1,5 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
 import { FieldHeader } from "./ui/field";
 import { RelatedField } from "./related-field";
 import Link from "next/link";
@@ -47,9 +48,9 @@ export function Users() {
     (!term || `${user.nome} ${user.usuario} ${user.email}`.toLocaleLowerCase("pt-BR").includes(term)) &&
     (!role || user.cargo === role) && (!status || user.status === status),
   ).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR") || a.email.localeCompare(b.email, "pt-BR"));
-  const pages = Math.max(1, Math.ceil(rows.length / 20));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
-  const visibleRows = rows.slice((currentPage - 1) * 20, currentPage * 20);
+  const visibleRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   function openEditor(user: Account | null, button: HTMLButtonElement) {
     opener.current = button;

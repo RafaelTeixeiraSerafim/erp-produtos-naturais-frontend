@@ -1,7 +1,10 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
+import { ItemHeading } from "./ui/item-heading";
 import { BackLink } from "@/components/ui/back-link";
 import { Field } from "./ui/field";
 import { RelatedField, RelatedStatus } from "./related-field";
+import { DecimalInput } from "./ui/decimal-input";
 import { SkuSelect } from "./sku-select";
 import { SourceReturns } from "./returns";
 import Link from "next/link";
@@ -98,7 +101,7 @@ export function PurchaseList() {
     stores.find((s) => s.id === id)?.nomeFantasia || id || "—";
   const sort = value("ordem") || "data-desc";
   const rows = selectDocuments(query.data || [], Object.fromEntries(params), "purchases", supplierName, storeName);
-  const pages = Math.max(1, Math.ceil(rows.length / 20)),
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
     page = Math.min(
       pages,
       Math.max(1, Math.trunc(Number(value("pagina"))) || 1),
@@ -118,7 +121,7 @@ export function PurchaseList() {
       <ExportCsv name="compras" source={query} invalid={!!value("inicio") && !!value("fim") && value("inicio") > value("fim")} incomplete={[lookups.suppliers, lookups.stores].some(q => !q.isSuccess)} headers={["ID", "ID fornecedor", "Fornecedor", "ID loja", "Loja", "Data", "Status", "Total salvo"]} rows={rows.map(r => [r.id, r.idFornecedor, supplierName(r.idFornecedor), r.idLoja, storeName(r.idLoja), isoTimestamp(r.dataCompra), purchaseStatus(r.status), csvNumber(r.valorTotal, 2)])} />
       <LookupErrors lookups={lookups} />
       <Panel>
-        <div className="grid grid-cols-3 gap-4 p-5 mobile:grid-cols-1">
+        <div className="overflow-visible space-y-4 p-5">
           <Field label="Fornecedor"><Select
               aria-label="Fornecedor"
               value={value("idFornecedor")}
@@ -222,7 +225,7 @@ export function PurchaseList() {
               </TableRow>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * 20, page * 20).map((r) => (
+              {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{supplierName(r.idFornecedor)}</TableCell>
                   <TableCell>{storeName(r.idLoja)}</TableCell>
@@ -571,17 +574,16 @@ export function PurchaseEditor({ initial, verificationError = false }: { initial
             return (
               <Panel
                 key={index}
-                className="grid grid-cols-3 gap-4 p-5 mobile:grid-cols-1"
+                className="overflow-visible space-y-4 p-5"
                 aria-label={`Item ${index + 1}`}
               >
-                <h2 className="col-span-full font-semibold">
-                  Item {index + 1}
-                </h2>
+                <div className="grid grid-cols-3 gap-4 mobile:grid-cols-1">
+                <ItemHeading index={index} onRemove={()=>setDraft({...draft,itens:draft.itens.filter((_,n)=>n!==index)})}/>
                 <Field label="SKU *" actions={<RelatedField field="idProdutoSku" query={lookups.products}/>}><SkuSelect
                     aria-label="SKU *"
                     required
                     value={item.idProdutoSku}
-                    onChange={(e) => change("idProdutoSku", e.target.value)}
+                    onValueChange={(value) => change("idProdutoSku", value)}
                   >
                     <option value="">Selecione…</option>
                     <MissingSelection value={item.idProdutoSku} rows={lookups.products.data} />
@@ -599,37 +601,16 @@ export function PurchaseEditor({ initial, verificationError = false }: { initial
                           custoUnitario: "Custo unitário (R$) *",
                           desconto: "Desconto (R$)",
                         }[key]
-                      }><Input
-                        inputMode="decimal"
+                      }><DecimalInput
+                        scale={key === "quantidade" ? 3 : key === "custoUnitario" ? 4 : 2}
                         value={item[key]}
-                        onFocus={e => { if(key === "desconto" && e.target.value === "0")e.target.select(); }}
                         onChange={(e) => change(key, e.target.value)}
                       />
-                      <small>
-                        Até{" "}
-                        {key === "quantidade"
-                          ? 3
-                          : key === "custoUnitario"
-                            ? 4
-                            : 2}{" "}
-                        casas decimais.
-                      </small>
                     </Field>
                   ),
                 )}
+                </div>
                 <p>Prévia do item: {currency(rowTotal)}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      itens: draft.itens.filter((_, n) => n !== index),
-                    })
-                  }
-                >
-                  Remover item {index + 1}
-                </Button>
               </Panel>
             );
           })}
@@ -646,12 +627,12 @@ export function PurchaseEditor({ initial, verificationError = false }: { initial
             Prévia total: <strong>{currency(total)}</strong>
           </p>
           <div className="flex flex-wrap gap-4">
-            <Button type="submit" disabled={busy || locked || recovery.blocked || !!savedLink || !prerequisites || !selectionsValid}>
-              {busy ? "Salvando…" : "Salvar rascunho"}
-            </Button>
             <BackLink href={initial?.id ? `/compras/${initial.id}` : "/compras"}>
                 Voltar
               </BackLink>
+            <Button type="submit" disabled={busy || locked || recovery.blocked || !!savedLink || !prerequisites || !selectionsValid}>
+              {busy ? "Salvando…" : "Salvar rascunho"}
+            </Button>
           </div>
         </fieldset>
       </form>

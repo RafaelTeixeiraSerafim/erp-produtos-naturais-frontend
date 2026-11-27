@@ -1,4 +1,5 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
 import Link from "next/link";
 import { useCan } from "./auth";
 import { useState } from "react";
@@ -51,7 +52,7 @@ export function Inventory({ movements = false }: { movements?: boolean }) {
     return units.data?.find((x) => x.id === p?.idUnidadeMedida)?.sigla || p?.siglaUnidadeMedida || p?.idUnidadeMedida || "—";
   }
   const rows = selectInventory(stocks.data || [], history.data || [], movements, Object.fromEntries(params), productName, storeName);
-  const pages = Math.max(1, Math.ceil(rows.length / 20));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get("pagina"))) || 1));
   const current = movements ? history : stocks;
   const invalidRange = !!start && !!end && start > end;
@@ -92,7 +93,7 @@ export function Inventory({ movements = false }: { movements?: boolean }) {
       {current.isError && <div className="p-5"><ErrorNotice error={current.error} retry={() => void current.refetch()} /></div>}
       {current.isPending ? <Loading /> : current.data && (rows.length === 0 ? <Empty title={movements ? "Nenhuma movimentação encontrada" : "Nenhum registro de estoque encontrado"} description="Ajuste os filtros ou atualize a consulta." /> : <Table>
         <thead><TableRow>{(movements ? ["DATA / HORA", "PRODUTO", "LOJA", "TIPO", "QUANTIDADE", "OBSERVAÇÃO", "DETALHES"] : ["PRODUTO", "LOJA", "UNIDADE", "QUANTIDADE ATUAL", "ÚLTIMA ATUALIZAÇÃO", "AÇÕES"]).map((title) => <TableHead key={title}>{title}</TableHead>)}</TableRow></thead>
-        <tbody>{rows.slice((page - 1) * 20, page * 20).map((row, i) => <TableRow key={row.id || i}>
+        <tbody>{rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((row, i) => <TableRow key={row.id || i}>
           {movements && <TableCell>{timestamp(row.date)}</TableCell>}
           <TableCell>{row.idProduto ? <Link className="font-semibold text-primary hover:underline" href={`/produtos/${row.idProduto}`}>{row.name}</Link> : row.name}</TableCell><TableCell>{row.storeName}</TableCell>
           {movements ? <TableCell>{movementLabels[(row as MovimentacaoResponseDTO).tipo!] || (row as MovimentacaoResponseDTO).tipo || "—"}</TableCell> : <TableCell>{("unidadeSiglaSnapshot" in row ? row.unidadeSiglaSnapshot : "siglaUnidadeMedida" in row ? row.siglaUnidadeMedida : unit(row.idProdutoSku))}</TableCell>}

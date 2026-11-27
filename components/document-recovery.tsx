@@ -21,7 +21,6 @@ export function useDocumentRecovery<T>({ context, initial, values, setValues, sc
   const [message, setMessage] = useState("");
   const [committed, setCommitted] = useState(false);
   const [destination, setDestination] = useState<string | null>(null);
-  const [discarding, setDiscarding] = useState(false);
   const state = useRef({ key: "", seen: null as string | null, initialized: false, committed: false, blocked: false, values, baseline, applicable, dirty: false });
   const dirty = !committed && JSON.stringify(values) !== JSON.stringify(original);
   useLayoutEffect(() => { Object.assign(state.current, { values, baseline: originalBaseline, applicable, dirty }); });
@@ -53,7 +52,7 @@ export function useDocumentRecovery<T>({ context, initial, values, setValues, sc
       // Unchanged values do not extend the seven-day lifetime.
       if (s.seen && JSON.stringify(read(s.seen)?.values) === JSON.stringify(s.values)) return true;
       localStorage.setItem(s.key, raw); s.seen = raw;
-      setMessage("Recuperação salva neste navegador");
+      setMessage("");
       return true;
     } catch { fail(); return false; }
   }
@@ -133,7 +132,7 @@ export function useDocumentRecovery<T>({ context, initial, values, setValues, sc
           if (body && typeof body === "object" && "idUsuario" in body && body.idUsuario !== user?.id) { setMessage("Operador da cópia incompatível. Revise o rascunho antes de enviar."); return; }
         }
       }
-      setValues(restored); setMessage("Recuperação salva neste navegador"); }
+      setValues(restored); setMessage(""); }
     else if (restore && !pending && applicable) setValues(original);
     else if (!restore && !clear(true)) return;
     state.current.blocked = false; setPending(null); setConflict(false);
@@ -170,23 +169,23 @@ export function useDocumentRecovery<T>({ context, initial, values, setValues, sc
     {(pending || conflict) && <section aria-label="Recuperação local" className="mb-5 space-y-3 rounded border p-4">
       <h2 className="font-semibold">{conflict ? "Recuperação alterada em outra aba" : "Recuperação disponível"}</h2>
       {pending && <p>Última alteração: {new Date(pending.updatedAt).toLocaleString("pt-BR")}</p>}
-      {pending && (!applicable || pending.baseline !== baseline) ? <>
+      {pending && (!applicable || pending.baseline !== baseline) && <>
         <p role="alert">O documento salvo mudou, não está editável ou não está disponível. Esta cópia serve apenas para consulta manual.</p>
         <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(pending.values, null, 2)}</pre>
-      </> : <Button type="button" onClick={() => decide(true)}>{conflict ? "Carregar cópia da outra aba" : "Restaurar"}</Button>}
-      <Button type="button" variant="outline" onClick={() => decide(false)}>{conflict ? "Substituir pela edição desta aba" : "Descartar"}</Button>
+      </>}
+      <div className="flex flex-wrap gap-3">
+        {(!pending || (applicable && pending.baseline === baseline)) && <Button type="button" onClick={() => decide(true)}>{conflict ? "Carregar cópia da outra aba" : "Restaurar"}</Button>}
+        <Button type="button" variant="outline" onClick={() => decide(false)}>{conflict ? "Substituir pela edição desta aba" : "Descartar"}</Button>
+      </div>
       <p>Escolha uma opção antes de continuar editando. Itens não serão mesclados.</p>
     </section>}
-    {!committed && <Button type="button" variant="outline" disabled={blocked || !dirty} onClick={() => setDiscarding(true)}>Descartar alterações</Button>}
-    <Dialog open={discarding || !!destination} onOpenChange={(open) => { if (!open) { setDestination(null); setDiscarding(false); } }}>
-      <DialogContent><DialogTitle>{discarding ? "Descartar alterações?" : "Sair com alterações não salvas?"}</DialogTitle>
-        <DialogDescription>{discarding ? "A recuperação será apagada e o formulário voltará aos valores iniciais." : "Você pode manter a cópia neste navegador para recuperar depois."}</DialogDescription>
+    <Dialog open={!!destination} onOpenChange={(open) => { if (!open) setDestination(null); }}>
+      <DialogContent><DialogTitle>Sair com alterações não salvas?</DialogTitle>
+        <DialogDescription>Você pode manter a cópia neste navegador para recuperar depois.</DialogDescription>
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="outline" onClick={() => { setDestination(null); setDiscarding(false); }}>Continuar editando</Button>
-          {discarding ? <Button type="button" onClick={() => { if (clear()) { setValues(original); setDiscarding(false); } }}>Confirmar descarte</Button> : <>
-            <Button type="button" onClick={() => leave(false)}>Sair e manter recuperação</Button>
-            <Button type="button" variant="outline" onClick={() => leave(true)}>Descartar e sair</Button>
-          </>}
+          <Button type="button" variant="outline" onClick={() => setDestination(null)}>Continuar editando</Button>
+          <Button type="button" onClick={() => leave(false)}>Sair e manter recuperação</Button>
+          <Button type="button" variant="outline" onClick={() => leave(true)}>Descartar e sair</Button>
         </div>
       </DialogContent>
     </Dialog>

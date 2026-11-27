@@ -1,5 +1,6 @@
 "use client";
 import { Controller } from "react-hook-form";
+import { DecimalInput } from "./ui/decimal-input";
 import { DocumentInput } from "./ui/document-input";
 import { LocalityFields } from "./locality-fields";
 import { Field, FieldHeader } from "./ui/field";
@@ -152,7 +153,7 @@ export function RecordForm({
                     </option>
                   ))}
                 </Select>
-              ) : f.type === "textarea" ? (
+              ) : f.name === "preco" ? <DecimalInput {...attrs} scale={2} maxIntegerDigits={10}/> : f.type === "textarea" ? (
                 <Textarea {...attrs} />
               ) : (
                 <Input

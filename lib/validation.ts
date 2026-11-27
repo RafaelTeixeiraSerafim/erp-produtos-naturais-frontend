@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ProdutoRequestDTO } from "@/generated/sdk/types/ProdutoRequestDTO";
 import type { ProdutoPrecoLojaRequestDTO } from "@/generated/sdk/types/ProdutoPrecoLojaRequestDTO";
 export const required = z.string().trim().min(1, "Campo obrigatório.");
-export const uuid = z.string().uuid("Selecione um registro válido.");
+export const uuid = z.string().guid("Selecione um registro válido.");
 export const productSchema = z.object({
   nome: required,
   idCategoria: uuid,

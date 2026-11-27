@@ -1,7 +1,10 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
+import { ItemHeading } from "./ui/item-heading";
 import { BackLink } from "@/components/ui/back-link";
 import { Field } from "./ui/field";
 import { RelatedField, RelatedStatus } from "./related-field";
+import { DecimalInput } from "./ui/decimal-input";
 import { SkuSelect } from "./sku-select";
 import Link from "next/link";
 import { useState } from "react";
@@ -17,7 +20,6 @@ import { atualizarTransferenciaEstoque } from "@/generated/sdk/clients/atualizar
 import { concluirTransferenciaEstoque } from "@/generated/sdk/clients/concluirTransferenciaEstoque";
 import { cancelarTransferenciaEstoque } from "@/generated/sdk/clients/cancelarTransferenciaEstoque";
 import type { TransferenciaResponseDTO } from "@/generated/sdk/types/TransferenciaResponseDTO";
-import { useIdentity } from "./auth";
 import {
   useDocumentRecovery,
   MissingSelection,
@@ -82,7 +84,7 @@ export function TransferList() {
       (get(a).localeCompare(get(b)) || String(a.id).localeCompare(String(b.id)))
     );
   });
-  const pages = Math.max(1, Math.ceil(rows.length / 20)),
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
     page = Math.min(pages, Math.max(1, Math.trunc(Number(val("pagina"))) || 1));
   const stores = [
     ...new Map(
@@ -183,7 +185,7 @@ export function TransferList() {
               </TableRow>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * 20, page * 20).map((r) => (
+              {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{r.nomeLojaOrigem}</TableCell>
                   <TableCell>{r.nomeLojaDestino}</TableCell>
@@ -498,7 +500,6 @@ export function TransferEditor({
   const stores = useListarLojas(),
     products = useListarProdutos(),
     stock = useListarEstoques(),
-    user = useIdentity(),
     client = useQueryClient(),
     router = useRouter();
   const initial = transferValues(row);
@@ -688,7 +689,6 @@ export function TransferEditor({
               />
               <small>Horário de São Paulo. Em branco, usa o servidor.</small>
             </Field>
-            <p>Operador: {user?.nome}</p>
             <Field label="Observação"><Textarea
                 maxLength={255}
                 value={draft.observacao}
@@ -699,19 +699,20 @@ export function TransferEditor({
             </Field>
           </Panel>
           {draft.itens.map((i, index) => (
-            <Panel key={index} className="space-y-3 p-5">
+            <Panel key={index} className="overflow-visible space-y-3 p-5">
               <fieldset
                 aria-label={`Item ${index + 1}`}
                 className="grid grid-cols-3 gap-4 mobile:grid-cols-1"
               >
+                <ItemHeading index={index} onRemove={()=>setDraft({...draft,itens:draft.itens.filter((_,n)=>n!==index)})}/>
                 <Field label="SKU *" actions={<RelatedField field="idProdutoSku" query={products}/>}><SkuSelect
                     aria-label="SKU *"
                     value={i.idProdutoSku}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setDraft({
                         ...draft,
                         itens: draft.itens.map((r, n) =>
-                          n === index ? { ...r, idProdutoSku: e.target.value } : r,
+                          n === index ? { ...r, idProdutoSku: value } : r,
                         ),
                       })
                     }
@@ -727,8 +728,8 @@ export function TransferEditor({
                       </option>
                     ))}
                   </SkuSelect><RelatedStatus query={products}/></Field>
-                <Field label="Quantidade *"><Input
-                    inputMode="decimal"
+                <Field label="Quantidade *"><DecimalInput
+                    scale={3} allowGrouping={false}
                     value={i.quantidade}
                     onChange={(e) =>
                       setDraft({
@@ -742,18 +743,7 @@ export function TransferEditor({
                     }
                   />
                 </Field>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      itens: draft.itens.filter((_, n) => n !== index),
-                    })
-                  }
-                >
-                  Remover item {index + 1}
-                </Button>
+
               </fieldset>
               <p>
                 Disponível na origem (informativo, sem reserva):{" "}
@@ -785,13 +775,13 @@ export function TransferEditor({
           </Button>
         </fieldset>
         <div className="my-5 flex gap-3">
+          <BackLink href="/estoque/transferencias">Voltar</BackLink>
           <Button
             type="submit"
             disabled={blocked || !lookupsReady || !selections}
           >
             {draft.pending ? "Repetir envio salvo" : "Salvar rascunho"}
           </Button>
-          <BackLink href="/estoque/transferencias">Voltar</BackLink>
         </div>
       </form>
     </>

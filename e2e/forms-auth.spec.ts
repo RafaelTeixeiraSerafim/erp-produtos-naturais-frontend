@@ -1,3 +1,4 @@
+import { selectSku } from "./controls";
 import { test, expect } from "./auth-fixture";
 test("account menu keyboard Escape and password visibility on both layouts",async({page})=>{
   await page.goto("/visao-geral");const account=page.locator("summary").filter({hasText:"Conta"});await account.focus();await page.keyboard.press("Enter");await expect(page.getByRole("link",{name:"Alterar senha"})).toBeVisible();await page.keyboard.press("Escape");await expect(account).toBeFocused();await expect(page.getByRole("link",{name:"Alterar senha"})).not.toBeVisible();
@@ -52,5 +53,5 @@ test("SKU refresh includes a new product group and preserves the original purcha
     const groups=[{id:a,nome:"Original",status:"ATIVO"},...(added?[{id:b,nome:"Novo agrupador",status:"ATIVO"}]:[])];
     return r.fulfill({json:path==="/api/produtos"?groups:path==="/api/produtos-sku"?groups.map(p=>({id:p.id,idProduto:p.id,nomeProduto:p.nome,sku:p.id,descricaoApresentacao:"Pacote",status:"ATIVO"})):path==="/api/lojas"?[{id:a,nomeFantasia:"Loja"}]:path==="/api/fornecedores"?[{id:a,nomeFantasia:"Fornecedor"}]:[]});
   });
-  await page.goto("/compras/nova");const select=page.getByRole("combobox",{name:"SKU *",exact:true});await select.selectOption(a);await page.getByLabel("Observação").fill("Original preservado");added=true;const start=calls.length;await page.getByRole("button",{name:"Atualizar SKU",exact:true}).click();await expect(select.getByRole("option",{name:/Novo agrupador/})).toHaveCount(1);await expect(select).toHaveValue(a);await expect(page.getByLabel("Observação")).toHaveValue("Original preservado");expect(calls.slice(start).sort()).toEqual(["/api/produtos","/api/produtos-sku"]);
+  await page.goto("/compras/nova");const select=page.getByRole("combobox",{name:"SKU *",exact:true});await selectSku(select,a);await page.getByLabel("Observação").fill("Original preservado");added=true;const start=calls.length;await page.getByRole("button",{name:"Atualizar SKU",exact:true}).click();await select.click();await expect(page.getByRole("option",{name:/Novo agrupador/})).toHaveCount(1);await page.keyboard.press("Escape");await expect(select).toHaveValue(/Original/);await expect(page.getByLabel("Observação")).toHaveValue("Original preservado");expect(calls.slice(start).sort()).toEqual(["/api/produtos","/api/produtos-sku"]);
 });

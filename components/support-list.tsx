@@ -1,4 +1,5 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
 import { formatDocument } from "@/lib/documents";
 import { useCan } from "./auth";
 import { useListarClientes } from "@/generated/sdk/hooks/useListarClientes";
@@ -22,7 +23,7 @@ import { Heading, Loading, Empty, ErrorNotice } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { RecordModal } from "@/components/record-form";
 import { DeleteDialog } from "@/components/delete-dialog";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, ShoppingCart, ReceiptText } from "lucide-react";
 import { resourceNames } from "@/lib/catalog";
 type SupportResource =
   | "categories"
@@ -98,12 +99,12 @@ export function SupportList({ resource }: { resource: SupportResource }) {
           "pt-BR",
         ) * (sort === "desc" ? -1 : 1),
     );
-  const pages = Math.max(1, Math.ceil(filtered.length / 20)),
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
     page = Math.min(
       pages,
       Math.max(1, Math.trunc(Number(params.get("pagina"))) || 1),
     );
-  const rows = filtered.slice((page - 1) * 20, page * 20);
+  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const title =
     resource === "customers"
       ? "Novo cliente"
@@ -253,14 +254,10 @@ export function SupportList({ resource }: { resource: SupportResource }) {
                   <TableCell>
                     <div className="flex justify-end gap-[3px] [&_button]:text-[#7a887e] [&_button:hover]:text-[#9a3935] mobile:[&_[data-slot=button]]:p-[5px]">
                       {resource === "customers" && (
-                        <Link href={`/vendas?idCliente=${row.id}`}>
-                          Ver vendas
-                        </Link>
+                        <Button asChild variant="ghost" size="icon"><Link href={`/vendas?idCliente=${row.id}`} aria-label={`Ver vendas de ${row.nome}`} title="Ver vendas"><ReceiptText size={15}/></Link></Button>
                       )}
                       {resource === "suppliers" && (
-                        <Link href={`/compras?idFornecedor=${row.id}`}>
-                          Ver compras
-                        </Link>
+                        <Button asChild variant="ghost" size="icon"><Link href={`/compras?idFornecedor=${row.id}`} aria-label={`Ver compras de ${row.nomeFantasia}`} title="Ver compras"><ShoppingCart size={15}/></Link></Button>
                       )}
                       <Button
                         variant="ghost"

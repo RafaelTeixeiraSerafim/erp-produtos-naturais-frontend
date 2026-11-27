@@ -1,3 +1,4 @@
+import { selectSku, waitForRecovery } from "../e2e/controls";
 import { test, expect } from "./auth-fixture";
 test("vendas reais: cliente e venda aberta com total agregado, reload e estoque inalterado", async ({
   page,
@@ -33,7 +34,7 @@ test("vendas reais: cliente e venda aberta com total agregado, reload e estoque 
     discount: string,
   ) => {
     const row = page.getByLabel(`Item ${n}`, { exact: true });
-    await row.getByRole("combobox", { name: "SKU", exact: false }).selectOption(product);
+    await selectSku(row.getByRole("combobox", { name: "SKU", exact: false }), product);
     await row.getByLabel("Quantidade").fill(q);
     await row.getByLabel("Preço unitário").fill(cost);
     await row.getByLabel("Desconto").fill(discount);
@@ -42,7 +43,7 @@ test("vendas reais: cliente e venda aberta com total agregado, reload e estoque 
   await fill(1, fixture.product, "0,001", "5", "0");
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await fill(2, fixture.otherProduct, "0,001", "5", "0");
-  await expect(page.getByText("Recuperação salva neste navegador", { exact: true })).toBeVisible();
+  await waitForRecovery(page);
   await page.reload();
   await page.getByRole("button", { name: "Restaurar", exact: true }).click();
   await page.getByRole("button", { name: "Salvar venda aberta" }).click();
@@ -68,11 +69,11 @@ test("venda real: recebimento, edição, conclusão, saída vinculada, falta e c
   await post(`recebimentos-compras/${receipt.id}/concluir`,{versao:receipt.versao});expect(await saldo()).toBeCloseTo(initial+10,3);
   await page.goto("/vendas/nova");
   await page.getByRole("combobox", { name: "Cliente *", exact: true }).selectOption(f.customer);await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(f.store);
-  await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);await page.getByLabel(/^Quantidade/).fill("2");await page.getByLabel(/^Preço unitário/).fill("3,50");await page.getByLabel("Observação",{exact:true}).fill("Venda conferida");
+  await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);await page.getByLabel(/^Quantidade/).fill("2");await page.getByLabel(/^Preço unitário/).fill("3,50");await page.getByLabel("Observação",{exact:true}).fill("Venda conferida");
   await page.getByRole("button",{name:"Salvar venda aberta"}).click();await expect(page).toHaveURL(/\/vendas\/[0-9a-f-]{36}$/);const url=page.url(),id=url.split("/").pop();
   const beforeEdit=await (await request.get(`/api/vendas/${id}`)).json();
   await page.getByRole("link",{name:"Editar venda"}).click();await page.getByLabel(/^Quantidade/).fill("3");
-  await expect(page.getByText("Recuperação salva neste navegador",{exact:true})).toBeVisible();await page.reload();await page.getByRole("button",{name:"Restaurar",exact:true}).click();
+  await waitForRecovery(page);await page.reload();await page.getByRole("button",{name:"Restaurar",exact:true}).click();
   await page.getByRole("button",{name:"Salvar venda aberta"}).click();await expect(page).toHaveURL(url);
   const edited=await (await request.get(`/api/vendas/${id}`)).json();expect(edited.itens[0].id).toBe(beforeEdit.itens[0].id);expect(edited.observacao).toBe("Venda conferida");expect(edited.valorTotal).toBe(10.5);
   await page.getByRole("button",{name:"Concluir venda"}).click();await expect(page.getByRole("dialog")).toContainText("Nenhum pagamento está sendo registrado");await expect(page.getByRole("dialog")).toContainText("10,50");
@@ -90,7 +91,7 @@ test("venda real: recebimento, edição, conclusão, saída vinculada, falta e c
 });
 test("venda real: resposta perdida repete a mesma identidade e conflito preserva valores",async ({page,request})=>{
   const f=JSON.parse(process.env.SALES_FIXTURE!);
-  await page.goto("/vendas/nova");await page.getByRole("combobox", { name: "Cliente *", exact: true }).selectOption(f.customer);await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(f.store);await page.getByRole("combobox", { name: "SKU *", exact: true }).selectOption(f.product);await page.getByLabel(/^Quantidade/).fill("1");await page.getByLabel(/^Preço unitário/).fill("2");
+  await page.goto("/vendas/nova");await page.getByRole("combobox", { name: "Cliente *", exact: true }).selectOption(f.customer);await page.getByRole("combobox", { name: "Loja *", exact: true }).selectOption(f.store);await selectSku(page.getByRole("combobox", { name: "SKU *", exact: true }), f.product);await page.getByLabel(/^Quantidade/).fill("1");await page.getByLabel(/^Preço unitário/).fill("2");
   let persisted:string|undefined,key:string|undefined,payload:string|undefined;
   await page.route("**/api/vendas",async route=>{
     if(route.request().method()!=="POST")return route.fallback();

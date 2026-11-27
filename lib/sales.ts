@@ -23,7 +23,7 @@ export const blankItem = (): SaleItem => ({
   idProdutoSku: "",
   quantidade: "",
   precoUnitario: "",
-  desconto: "0",
+  desconto: "",
 });
 export const draftValues = (): SaleDraft => ({
   idCliente: "",
@@ -111,5 +111,5 @@ export const saleStatus = (v?: string) => (v ? statusLabels[v] || v : "—");
 export function savedSaleValues(row: VendaResponseDTO): SaleDraft {
   const format = (n?: number) => n === undefined ? "" : n.toLocaleString("pt-BR", { useGrouping:false, maximumFractionDigits:3 });
   return { idCliente:row.idCliente || "", idUsuario:row.idUsuario || "", idLoja:row.idLoja || "", dataVenda:purchaseLocalDate(row.dataVenda), observacao:row.observacao || "", baseVersion:row.versao,
-    itens:(row.itens || []).map(i => ({ id:i.id, idProdutoSku:i.idProdutoSku || "", quantidade:format(i.quantidade), precoUnitario:format(i.precoUnitario), desconto:format(i.desconto) })) };
+    itens:(row.itens || []).map(i => ({ id:i.id, idProdutoSku:i.idProdutoSku || "", quantidade:format(i.quantidade), precoUnitario:format(i.precoUnitario), desconto:i.desconto ? format(i.desconto) : "" })) };
 }

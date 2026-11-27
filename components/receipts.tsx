@@ -1,4 +1,7 @@
 "use client";
+import { paginate } from "@/lib/pagination";
+import { Pagination } from "./ui/pagination";
+import { DecimalInput } from "./ui/decimal-input";
 import { BackLink } from "@/components/ui/back-link";
 import Link from "next/link";
 import { useState } from "react";
@@ -18,8 +21,8 @@ import type { CompraResponseDTO } from "@/generated/sdk/types/CompraResponseDTO"
 import type { RecebimentoCompraResponseDTO } from "@/generated/sdk/types/RecebimentoCompraResponseDTO";
 import { Heading, Loading, Empty, ErrorNotice } from "./feedback";
 import { Button } from "./ui/button";
-import { Input, Textarea } from "./ui/input";
-import { Panel } from "./ui/panel";
+import { Input, Select, Textarea } from "./ui/input";
+import { Panel, PanelHeader, PanelTitle } from "./ui/panel";
 import { Table, TableRow, TableHead, TableCell } from "./ui/table";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { selectedExists, useDocumentRecovery } from "./document-recovery";
@@ -32,12 +35,16 @@ function conflict(error: unknown) { const e = error as { status?: number; respon
 
 export function ReceiptList({ purchaseId }: { purchaseId?: string }) {
   const query = useListarRecebimentosCompra({ query: purchaseId ? { idCompra: purchaseId } : {} });
-  const rows = [...(query.data || [])].sort((a,b) => (b.dataRecebimento || "").localeCompare(a.dataRecebimento || "") || (a.id || "").localeCompare(b.id || ""));
+  const [search,setSearch]=useState(""),[status,setStatus]=useState(""),[requestedPage,setPage]=useState(1);
+  const filtered = [...(query.data || [])].filter(row=>(!status||row.status===status) && `${row.id} ${row.idCompra} ${row.observacao||""}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>(b.dataRecebimento||"").localeCompare(a.dataRecebimento||"")||(a.id||"").localeCompare(b.id||""));
+  const {page,pages,rows}=paginate(filtered,requestedPage);
   return <>
-    {purchaseId ? <h2 className="mt-6 text-xl font-semibold">Histórico de recebimentos</h2> : <Heading eyebrow="COMPRAS" title="Recebimentos" description="Salve o rascunho, revise os itens e confirme a entrada no estoque." />}
-    {query.isPending ? <Loading /> : query.isError ? <ErrorNotice error={query.error} retry={() => void query.refetch()} /> : !rows.length ? <Empty title="Nenhum recebimento" /> : <Table><thead><TableRow>{["RECEBIMENTO", "COMPRA", "DATA", "STATUS"].map(t => <TableHead key={t}>{t}</TableHead>)}</TableRow></thead><tbody>{rows.map(r => <TableRow key={r.id}>
-      <TableCell><Link href={`/recebimentos/${r.id}`}>Ver recebimento {r.id?.slice(0,8)}</Link></TableCell><TableCell><Link href={`/compras/${r.idCompra}`}>{r.idCompra?.slice(0,8)}</Link></TableCell><TableCell>{timestamp(r.dataRecebimento)}</TableCell><TableCell>{receiptStatus(r.status)}</TableCell>
-    </TableRow>)}</tbody></Table>}
+    {!purchaseId && <Heading eyebrow="COMPRAS" title="Recebimentos" description="Salve o rascunho, revise os itens e confirme a entrada no estoque."/>}
+    <Panel className={purchaseId?"my-5":undefined}><PanelHeader><PanelTitle>{purchaseId?"Histórico de recebimentos":"Recebimentos cadastrados"}</PanelTitle></PanelHeader>
+      <div className="flex flex-wrap gap-3 border-b border-border p-5"><Input aria-label="Buscar recebimentos" placeholder="Buscar por recebimento, compra ou observação…" className="min-w-[180px] flex-1" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/><Select aria-label="Status do recebimento" className="w-auto mobile:w-full" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="">Todos os status</option><option value="RASCUNHO">Rascunho</option><option value="CONCLUIDO">Concluído</option></Select></div>
+      {query.isPending?<Loading/>:query.isError?<ErrorNotice error={query.error} retry={()=>void query.refetch()}/>:!rows.length?<Empty title="Nenhum recebimento"/>:<Table><thead><TableRow>{["RECEBIMENTO","COMPRA","DATA","STATUS"].map(title=><TableHead key={title}>{title}</TableHead>)}</TableRow></thead><tbody>{rows.map(row=><TableRow key={row.id}><TableCell><Link className="font-semibold text-primary hover:underline" href={`/recebimentos/${row.id}`}>Ver recebimento {row.id?.slice(0,8)}</Link></TableCell><TableCell><Link className="text-primary hover:underline" href={`/compras/${row.idCompra}`}>{row.idCompra?.slice(0,8)}</Link></TableCell><TableCell>{timestamp(row.dataRecebimento)}</TableCell><TableCell>{receiptStatus(row.status)}</TableCell></TableRow>)}</tbody></Table>}
+      <Pagination page={page} pages={pages} count={filtered.length} onPageChange={setPage}/>
+    </Panel>
   </>;
 }
 export function NewReceipt({ purchaseId }: { purchaseId: string }) {
@@ -158,9 +165,9 @@ export function ReceiptEditor({ purchase: c, receipt: r, unavailable = false, re
       <fieldset disabled={locked || !!draft.pending || changed || conflicted} className="space-y-5">
         <Panel className="grid grid-cols-2 gap-5 p-5 mobile:grid-cols-1"><p>Operador: {user?.nome}</p><label>Data do recebimento<Input type="datetime-local" step="1" value={draft.dataRecebimento} onChange={e => setDraft({ ...draft,dataRecebimento:e.target.value })} /><small>Horário de São Paulo. Em branco, usa a data do servidor.</small></label><label>Observação<Textarea maxLength={255} value={draft.observacao} onChange={e => setDraft({ ...draft,observacao:e.target.value })} /></label></Panel>
         <Button type="button" variant="outline" onClick={() => setDraft({ ...draft, itens:draft.itens.map(i => { const item = c.itens?.find(x => x.id === i.idItemCompra); const pending = item ? outstanding(item) : 0; return { ...i, selecionado:pending > 0, quantidade:pending > 0 ? formatQuantityInput(pending) : "" }; }) })}>Preencher pendentes</Button>
-        {draft.itens.map((i,index) => { const ordered = c.itens?.find(x => x.id === i.idItemCompra); return <Panel key={i.idItemCompra} className="space-y-3 p-5" aria-label={`Item ${index+1}`}><label className="flex gap-3"><input type="checkbox" checked={i.selecionado} onChange={e => patch(index,"selecionado",e.target.checked)} />{snapshotLabel(ordered || i)}</label><p>Pedida: {quantity(ordered?.quantidade)} · Recebida: {quantity(ordered?.quantidadeRecebida)} · Pendente: {quantity(ordered ? outstanding(ordered) : undefined)}</p><label>Quantidade a receber<Input inputMode="decimal" value={i.quantidade} onChange={e => patch(index,"quantidade",e.target.value)} /><small>Até três casas decimais.</small></label><label>Observação do item<Textarea maxLength={255} value={i.observacao} onChange={e => patch(index,"observacao",e.target.value)} /></label></Panel>; })}
+        {draft.itens.map((i,index) => { const ordered = c.itens?.find(x => x.id === i.idItemCompra); return <Panel key={i.idItemCompra} className="space-y-3 p-5" aria-label={`Item ${index+1}`}><label className="flex gap-3"><input type="checkbox" checked={i.selecionado} onChange={e => patch(index,"selecionado",e.target.checked)} />{snapshotLabel(ordered || i)}</label><p>Pedida: {quantity(ordered?.quantidade)} · Recebida: {quantity(ordered?.quantidadeRecebida)} · Pendente: {quantity(ordered ? outstanding(ordered) : undefined)}</p><label>Quantidade a receber<DecimalInput scale={3} allowGrouping={false} value={i.quantidade} onChange={e => patch(index,"quantidade",e.target.value)} /></label><label>Observação do item<Textarea maxLength={255} value={i.observacao} onChange={e => patch(index,"observacao",e.target.value)} /></label></Panel>; })}
       </fieldset>
-      <div className="my-5 flex flex-wrap gap-4"><Button type="submit" disabled={locked || changed || conflicted || !operatorValid}>{busy ? "Salvando…" : draft.pending && !savedLink ? "Repetir envio salvo" : "Salvar rascunho"}</Button><BackLink href={r ? `/recebimentos/${r.id}` : `/compras/${c.id}`}>Voltar</BackLink></div>
+      <div className="my-5 flex flex-wrap gap-4"><BackLink href={r ? `/recebimentos/${r.id}` : `/compras/${c.id}`}>Voltar</BackLink><Button type="submit" disabled={locked || changed || conflicted || !operatorValid}>{busy ? "Salvando…" : draft.pending && !savedLink ? "Repetir envio salvo" : "Salvar rascunho"}</Button></div>
     </form>
   </>;
 }

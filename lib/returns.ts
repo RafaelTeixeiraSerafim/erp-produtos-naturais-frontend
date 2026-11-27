@@ -38,9 +38,9 @@ const bodySchema = z.object({ idOrigem:z.uuid(), motivo:z.string(), observacao:z
 export const returnDraftSchema = z.object({ idOrigem:z.string(), motivo:z.string(), observacao:z.string(), baseVersion:z.number().optional(), itens:z.array(rowSchema), pending:z.object({ key:z.uuid(), body:bodySchema }).strict().optional() }).strict();
 export type ReturnDraft = z.infer<typeof returnDraftSchema>;
 export type ReturnBody = z.infer<typeof bodySchema>;
-export type ReturnSource = { id?:string; idLoja?:string; nomeLoja?:string; eligible:boolean; itens:{ id?:string; idProdutoSku?:string; skuCodigoSnapshot?:string; skuApresentacaoSnapshot?:string; unidadeSiglaSnapshot?:string; nomeProduto?:string; quantidade?:number; quantidadeDevolvida?:number; quantidadeDevolvivel?:number; devolucaoLegadaPendente?:boolean }[] };
+export type ReturnSource = { id?:string; idLoja?:string; nomeLoja?:string; eligible:boolean; data?:string; valorTotal?:number; itens:{ id?:string; idProdutoSku?:string; skuCodigoSnapshot?:string; skuApresentacaoSnapshot?:string; unidadeSiglaSnapshot?:string; nomeProduto?:string; quantidade?:number; quantidadeDevolvida?:number; quantidadeDevolvivel?:number; devolucaoLegadaPendente?:boolean }[] };
 export function returnSource(kind:ReturnKind, s:VendaResponseDTO | CompraResponseDTO): ReturnSource {
-  return { id:s.id, idLoja:s.idLoja, nomeLoja:"nomeLoja" in s?s.nomeLoja:undefined, eligible:kind==="clientes" ? s.status==="CONCLUIDA" && !(s as VendaResponseDTO).legado : ["RECEBIDA","PARCIALMENTE_RECEBIDA"].includes(s.status || ""),
+  return { id:s.id, data: "dataVenda" in s ? s.dataVenda : (s as CompraResponseDTO).dataCompra, valorTotal:s.valorTotal, idLoja:s.idLoja, nomeLoja:"nomeLoja" in s?s.nomeLoja:undefined, eligible:kind==="clientes" ? s.status==="CONCLUIDA" && !(s as VendaResponseDTO).legado : ["RECEBIDA","PARCIALMENTE_RECEBIDA"].includes(s.status || ""),
     itens:(s.itens || []).map(i=>({...i,quantidade:kind==="clientes"?i.quantidade:(i as NonNullable<CompraResponseDTO["itens"]>[number]).quantidadeRecebida})) };
 }
 export function returnValues(source:ReturnSource, record?:ReturnRecord): ReturnDraft {

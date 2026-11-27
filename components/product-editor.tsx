@@ -59,7 +59,7 @@ export function ProductEditor({ id }: { id?: string }) {
               </NoticeDescription>
             </Notice>
           )}
-          <Panel className="max-w-[860px]">
+          <Panel>
             <PanelHeader>
               <div>
                 <PanelTitle>Informações do produto</PanelTitle>

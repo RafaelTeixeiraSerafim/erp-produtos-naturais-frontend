@@ -1,7 +1,10 @@
 "use client";
+import { PAGE_SIZE } from "@/lib/pagination";
+import { ItemHeading } from "./ui/item-heading";
 import { BackLink } from "@/components/ui/back-link";
 import { Field } from "./ui/field";
 import { RelatedField, RelatedStatus } from "./related-field";
+import { DecimalInput } from "./ui/decimal-input";
 import { SkuSelect } from "./sku-select";
 import { SourceReturns } from "./returns";
 import Link from "next/link";
@@ -113,7 +116,7 @@ export function SaleList() {
     stores.find((s) => s.id === id)?.nomeFantasia || id || "—";
   const sort = value("ordem") || "data-desc";
   const rows = selectDocuments(query.data || [], Object.fromEntries(params), "sales", customerName, storeName);
-  const pages = Math.max(1, Math.ceil(rows.length / 20)),
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
     page = Math.min(
       pages,
       Math.max(1, Math.trunc(Number(value("pagina"))) || 1),
@@ -238,7 +241,7 @@ export function SaleList() {
               </TableRow>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * 20, page * 20).map((r) => (
+              {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{customerName(r.idCliente)}</TableCell>
                   <TableCell>
@@ -534,7 +537,6 @@ export function SaleEditor({ row, unavailable=false, reload=async () => {} }: { 
                 Horário de São Paulo. Em branco, usa a data do servidor.
               </small>
             </Field>
-            <p>Operador: {user?.nome}</p>
             <Field label="Observação"><Textarea maxLength={255} value={draft.observacao || ""} onChange={e=>setDraft({...draft,observacao:e.target.value})} /></Field>
           </Panel>
           {draft.itens.map((item, index) => {
@@ -553,17 +555,16 @@ export function SaleEditor({ row, unavailable=false, reload=async () => {} }: { 
             return (
               <Panel
                 key={index}
-                className="grid grid-cols-3 gap-4 p-5 mobile:grid-cols-1"
+                className="overflow-visible space-y-4 p-5"
                 aria-label={`Item ${index + 1}`}
               >
-                <h2 className="col-span-full font-semibold">
-                  Item {index + 1}
-                </h2>
+                <div className="grid grid-cols-3 gap-4 mobile:grid-cols-1">
+                <ItemHeading index={index} onRemove={()=>setDraft({...draft,itens:draft.itens.filter((_,n)=>n!==index)})}/>
                 <Field label="SKU *" actions={<RelatedField field="idProdutoSku" query={lookups.products}/>}><SkuSelect
                     aria-label="SKU *"
                     required
                     value={item.idProdutoSku}
-                    onChange={(e) => change("idProdutoSku", e.target.value)}
+                    onValueChange={(value) => change("idProdutoSku", value)}
                   >
                     <option value="">Selecione…</option>
                     <MissingSelection value={item.idProdutoSku} rows={lookups.products.data} />
@@ -581,30 +582,17 @@ export function SaleEditor({ row, unavailable=false, reload=async () => {} }: { 
                           precoUnitario: "Preço unitário (R$) *",
                           desconto: "Desconto (R$)",
                         }[key]
-                      }><Input
-                        inputMode="decimal"
+                      }><DecimalInput
+                        scale={key === "quantidade" ? 3 : 2}
+                        maxIntegerDigits={key === "quantidade" ? 11 : key === "precoUnitario" ? 10 : 12}
                         value={item[key]}
                         onChange={(e) => change(key, e.target.value)}
                       />
-                      <small>
-                        Até {key === "quantidade" ? 3 : 2} casas decimais.
-                      </small>
                     </Field>
                   ),
                 )}
+                </div>
                 <p>Prévia do item: {currency(rowTotal)}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      itens: draft.itens.filter((_, n) => n !== index),
-                    })
-                  }
-                >
-                  Remover item {index + 1}
-                </Button>
               </Panel>
             );
           })}
@@ -628,10 +616,10 @@ export function SaleEditor({ row, unavailable=false, reload=async () => {} }: { 
           </p>
         </fieldset>
           <div className="flex flex-wrap gap-4">
+            <BackLink href="/vendas">Voltar</BackLink>
             <Button type="submit" disabled={blocked || busy || recovery.blocked || !!savedLink || !prerequisites || !selectionsValid}>
               {busy ? "Salvando…" : draft.pending && !savedLink ? "Repetir envio salvo" : "Salvar venda aberta"}
             </Button>
-            <BackLink href="/vendas">Voltar</BackLink>
           </div>
       </form>
     </>
