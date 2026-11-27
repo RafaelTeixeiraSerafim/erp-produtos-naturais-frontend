@@ -4,6 +4,7 @@ import { Pagination } from "./ui/pagination";
 import { DecimalInput } from "./ui/decimal-input";
 import { BackLink } from "@/components/ui/back-link";
 import Link from "next/link";
+import { Warehouse, ArrowLeftRight, ClipboardList } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -100,13 +101,17 @@ function ReceiptDetail({ purchase: c, receipt: r, unavailable, reload }: { purch
     {!!error && <ErrorNotice error={error} />}
     {saved && <p role="status">Operação concluída. {refreshFailed && "Não foi possível atualizar a tela."} <Link href={`/compras/${r.idCompra}`}>Ver compra salva</Link></p>}
     <Panel className="space-y-3 p-5"><p>Status: {receiptStatus(r.status)}</p><p>Loja de destino: {store}</p><p>Operador: {r.nomeUsuario || r.idUsuario}</p><p>Última alteração: {r.nomeModificador || "—"}</p>{r.nomeConfirmador && <p>Confirmado por: {r.nomeConfirmador}</p>}<p>Data do recebimento: {timestamp(r.dataRecebimento)}</p><p>Observação: {r.observacao || "—"}</p><p>Versão: {r.versao}</p>{r.concluidoEm && <p>Concluído em: {timestamp(r.concluidoEm)}</p>}<Link href={`/compras/${r.idCompra}`}>Ver compra</Link></Panel>
-    <ReceiptItems receipt={r} />
+    <Panel className="mt-5"><ReceiptItems receipt={r} /></Panel>
     {r.status === "RASCUNHO" ? <div className="my-5 flex flex-wrap gap-3">
       <Button asChild variant="outline"><Link href={`/recebimentos/${r.id}/editar`}>Editar rascunho</Link></Button>
       <Button disabled={busy || unavailable || saved || !canReceive(c)} onClick={() => setReview("confirm")}>Concluir recebimento</Button>
       <Button variant="outline" disabled={busy || unavailable || saved} onClick={() => setReview("delete")}>Excluir rascunho</Button>
     </div> : <p className="my-5">Recebimento confirmado: somente leitura.</p>}
-    <div className="my-5 flex flex-wrap gap-4"><Link href={inventoryLink("/estoque", "", c.idLoja || "")}>Consultar saldos da loja</Link><Link href={inventoryLink("/estoque/movimentacoes", "", c.idLoja || "")}>Ver movimentações da loja</Link><Link href="/recebimentos">Todos os recebimentos</Link></div>
+    <div className="my-5 flex flex-wrap gap-3">
+      <Button asChild variant="outline"><Link href={inventoryLink("/estoque", "", c.idLoja || "")}><Warehouse size={16} aria-hidden="true"/>Consultar saldos da loja</Link></Button>
+      <Button asChild variant="outline"><Link href={inventoryLink("/estoque/movimentacoes", "", c.idLoja || "")}><ArrowLeftRight size={16} aria-hidden="true"/>Ver movimentações da loja</Link></Button>
+      <Button asChild variant="outline"><Link href="/recebimentos"><ClipboardList size={16} aria-hidden="true"/>Todos os recebimentos</Link></Button>
+    </div>
     <Dialog open={!!review} onOpenChange={open => { if (!open && !busy) setReview(null); }}><DialogContent><DialogTitle>{review === "delete" ? "Excluir rascunho?" : "Revisar entrada no estoque"}</DialogTitle><DialogDescription>{review === "delete" ? "O rascunho e seus itens serão excluídos. Ele não possui efeitos no estoque." : `Destino: ${store}. Confira os itens e as quantidades. Após confirmar, o recebimento será imutável.`}</DialogDescription>{review === "confirm" && <ReceiptItems receipt={r} />}<div className="flex gap-3"><Button disabled={busy || unavailable} onClick={() => void perform()}>{review === "delete" ? "Confirmar exclusão" : "Confirmar entrada"}</Button><Button variant="outline" disabled={busy} onClick={() => setReview(null)}>Voltar</Button></div></DialogContent></Dialog>
   </>;
 }

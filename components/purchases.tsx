@@ -121,7 +121,7 @@ export function PurchaseList() {
       <ExportCsv name="compras" source={query} invalid={!!value("inicio") && !!value("fim") && value("inicio") > value("fim")} incomplete={[lookups.suppliers, lookups.stores].some(q => !q.isSuccess)} headers={["ID", "ID fornecedor", "Fornecedor", "ID loja", "Loja", "Data", "Status", "Total salvo"]} rows={rows.map(r => [r.id, r.idFornecedor, supplierName(r.idFornecedor), r.idLoja, storeName(r.idLoja), isoTimestamp(r.dataCompra), purchaseStatus(r.status), csvNumber(r.valorTotal, 2)])} />
       <LookupErrors lookups={lookups} />
       <Panel>
-        <div className="overflow-visible space-y-4 p-5">
+        <div className="grid grid-cols-3 gap-4 p-5 mobile:grid-cols-1">
           <Field label="Fornecedor"><Select
               aria-label="Fornecedor"
               value={value("idFornecedor")}
